@@ -2,11 +2,10 @@
 // plain function references (no closures allocated per event).
 export class Input {
   constructor() {
-    this.h = null; // {left,right,jump,roll,board,pause}
+    this.h = null; // {left,right,jump,roll,pause,debug,mute}
     this.touchX = 0;
     this.touchY = 0;
     this.touchT = 0;
-    this.lastTap = 0;
   }
 
   init(handlers) {
@@ -21,6 +20,14 @@ export class Input {
 }
 Input.inst = null;
 
+// Taps on UI (HUD buttons and overlay buttons like RUN AGAIN / RESUME)
+// must be left alone: preventDefault() on touchstart suppresses the
+// synthesized click, which made the game-over replay button dead on touch.
+function isUI(e) {
+  const t = e.target;
+  return !!(t && t.closest && t.closest('.hud, .overlay, button'));
+}
+
 function onKey(e) {
   const h = Input.inst.h;
   if (!h) return;
@@ -29,7 +36,6 @@ function onKey(e) {
     case 'ArrowRight': case 'KeyD': h.right(); e.preventDefault(); break;
     case 'ArrowUp': case 'KeyW': case 'Space': h.jump(); e.preventDefault(); break;
     case 'ArrowDown': case 'KeyS': h.roll(); e.preventDefault(); break;
-    case 'KeyB': case 'KeyH': h.board(); break;
     case 'KeyP': case 'Escape': h.pause(); break;
     case 'F3': h.debug(); e.preventDefault(); break;
     case 'KeyM': h.mute(); break;
@@ -37,23 +43,23 @@ function onKey(e) {
 }
 
 function onTouchStart(e) {
-  // let HUD buttons receive their taps
-  if (e.target && e.target.closest && e.target.closest('.hud')) return;
+  // let HUD/overlay buttons receive their taps (and the click they fire)
+  if (isUI(e)) return;
   const t = e.changedTouches[0];
   const inst = Input.inst;
   inst.touchX = t.clientX;
   inst.touchY = t.clientY;
   inst.touchT = performance.now();
-  const now = inst.touchT;
-  if (now - inst.lastTap < 300) { inst.h.board(); inst.lastTap = 0; }
-  else inst.lastTap = now;
   e.preventDefault();
 }
 
-function onTouchMove(e) { e.preventDefault(); }
+function onTouchMove(e) {
+  if (isUI(e)) return;
+  e.preventDefault();
+}
 
 function onTouchEnd(e) {
-  if (e.target && e.target.closest && e.target.closest('.hud')) return;
+  if (isUI(e)) return;
   const inst = Input.inst;
   const h = inst.h;
   const t = e.changedTouches[0];

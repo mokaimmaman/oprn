@@ -1,9 +1,9 @@
 import { CFG } from './config.js';
 import { Pool } from './pool.js';
 
-const PU_TYPES = ['magnet', 'jetpack', 'sneakers', 'x2'];
+const PU_TYPES = ['magnet', 'sneakers', 'x2'];
 const PU_MODEL = {
-  magnet: 'power_magnet', jetpack: 'power_jetpack',
+  magnet: 'power_magnet',
   sneakers: 'power_sneakers', x2: 'power_x2',
 };
 
@@ -32,7 +32,7 @@ export class Pickups {
       scene.add(m);
       this.puInsts[t] = m;
     }
-    this.puActive = { magnet: null, jetpack: null, sneakers: null, x2: null };
+    this.puActive = { magnet: null, sneakers: null, x2: null };
 
     this.coins = [];   // {obj, x, y, z}
     this.pus = [];     // {obj, type, x, y, z}

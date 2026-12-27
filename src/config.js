@@ -39,10 +39,8 @@ export const CFG = {
     coins: 150, powerups: 4, props: 42, particles: 90,
   },
 
-  // power-up durations (s)
-  puTime: { magnet: 9, jetpack: 7, sneakers: 9, x2: 10 },
-
-  hoverboard: { start: 2, max: 5, time: 12, everyM: 500 },
+  // power-up durations (s) — no jetpack: nothing flies in this game
+  puTime: { magnet: 9, sneakers: 9, x2: 10 },
 
   keyEveryM: 600,
 

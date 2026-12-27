@@ -32,6 +32,12 @@ for the full design document and research summary.
 - Trains replaced with procedural road cars (headlights/taillights, random
   body colors; oncoming cars face the player)
 - Auto-play bot (`src/bot.js`, `T` key, 🤖 button) removed entirely
+- Hoverboard (surfer board) and jetpack removed — nothing flies; slide
+  (roll) reworked: reclined slide pose, ↓ in mid-air slams down and
+  slides on landing
+- Buildings grounded flat on their plots (no floating over the road);
+  game-over RUN AGAIN button works on touch (overlay taps no longer
+  blocked), Space also restarts after game over
 
 ## Run it
 
@@ -59,8 +65,7 @@ Then open http://localhost:8734/
 | ------------- | ----------------- | ------------ |
 | Lane change   | ← → / A D         | swipe ← →    |
 | Jump          | ↑ / W / Space     | swipe ↑      |
-| Roll          | ↓ / S             | swipe ↓      |
-| Hoverboard    | B / H             | double-tap   |
+| Slide         | ↓ / S             | swipe ↓      |
 
 ## Regenerate the models
 

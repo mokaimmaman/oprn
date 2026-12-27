@@ -5,7 +5,7 @@ export class UI {
     this.$ = (id) => document.getElementById(id);
     this.el = {
       score: this.$('score'), mult: this.$('mult'), coins: this.$('coins'),
-      keys: this.$('keys'), boards: this.$('boards'),
+      keys: this.$('keys'),
       puWrap: this.$('puWrap'), puIcon: this.$('puIcon'), puBar: this.$('puBar'),
       menu: this.$('menu'), over: this.$('over'), pauseOv: this.$('pauseOv'),
       debug: this.$('debug'), loading: this.$('loading'),
@@ -14,7 +14,7 @@ export class UI {
       restartBtn: this.$('restartBtn'), resumeBtn: this.$('resumeBtn'),
       pauseBtn: this.$('btnPause'), muteBtn: this.$('btnMute'),
     };
-    this.cache = { score: -1, mult: -1, coins: -1, keys: -1, boards: -1, pu: '' };
+    this.cache = { score: -1, mult: -1, coins: -1, keys: -1, pu: '' };
   }
 
   setLoading(p) {
@@ -42,12 +42,6 @@ export class UI {
     this.cache.keys = v;
     this.el.keys.textContent = v;
   }
-  setBoards(v) {
-    if (v === this.cache.boards) return;
-    this.cache.boards = v;
-    this.el.boards.textContent = v;
-  }
-
   setPower(type, remaining, total) {
     const key = type ? type + Math.ceil(remaining * 4) : '';
     if (key === this.cache.pu) return;
@@ -57,7 +51,7 @@ export class UI {
       return;
     }
     this.el.puWrap.style.display = 'flex';
-    const icons = { magnet: '🧲', jetpack: '🚀', sneakers: '👟', x2: '✨' };
+    const icons = { magnet: '🧲', sneakers: '👟', x2: '✨' };
     this.el.puIcon.textContent = icons[type] || '?';
     this.el.puBar.style.width = Math.max(0, remaining / total * 100) + '%';
   }

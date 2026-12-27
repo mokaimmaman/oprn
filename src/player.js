@@ -19,12 +19,6 @@ export class Player {
     };
     scene.add(this.root);
 
-    this.board = models.instantiate('hoverboard');
-    this.board.position.y = 0.06;
-    this.board.visible = false;
-    this.root.add(this.board);
-
-    // blob shadow fallback (used when shadows off)
     this.reset();
   }
 
@@ -35,19 +29,23 @@ export class Player {
     this.vy = 0;
     this.onGround = true;
     this.rollT = 0;
+    this.rollBufferT = 0;
     this.runPhase = 0;
     this.lean = 0;
 
-    this.boardCount = CFG.hoverboard.start;
-    this.boardT = 0;
     this.magnetT = 0;
-    this.jetpackT = 0;
     this.sneakersT = 0;
     this.x2T = 0;
 
+    // Neutralise every joint so a replay never inherits the crash pose
+    // (stumbled torso, mid-stride limbs from the previous run).
+    for (const j of Object.values(this.j)) {
+      if (j) j.rotation.set(0, 0, 0);
+    }
+    if (this.j.torso) this.j.torso.position.set(0, 0.80, 0);
+
     this.root.position.set(0, GROUND_Y, 0);
     this.root.rotation.set(0, 0, 0);
-    this.board.visible = false;
     this.root.visible = true;
   }
 
@@ -58,11 +56,11 @@ export class Player {
   moveRight() { if (this.lane < 2) this.lane++; }
 
   jump() {
-    if (this.jetpackT > 0) return;
     if (this.onGround) {
       this.vy = this.sneakersT > 0 ? CFG.jumpVelSneakers : CFG.jumpVel;
       this.onGround = false;
       this.rollT = 0;
+      this.rollBufferT = 0;
       return 'jump';
     }
     return null;
@@ -73,47 +71,36 @@ export class Player {
       this.rollT = CFG.rollTime;
       return 'roll';
     }
-    this.vy = Math.min(this.vy, -14); // air-dive
+    // Airborne: slam down and buffer the slide so it starts the moment
+    // we land (pressing ↓ mid-jump must still slide under a low bar).
+    this.vy = Math.min(this.vy, -18);
+    this.rollBufferT = 0.3;
     return 'dive';
-  }
-
-  useBoard() {
-    if (this.boardCount <= 0 || this.boardT > 0) return false;
-    this.boardCount--;
-    this.boardT = CFG.hoverboard.time;
-    this.board.visible = true;
-    return true;
   }
 
   // Returns 'crash' handled by caller; here we only do motion+anim.
   update(dt, speed, t) {
     // power timers
-    if (this.boardT > 0) this.boardT -= dt;
     if (this.magnetT > 0) this.magnetT -= dt;
     if (this.sneakersT > 0) this.sneakersT -= dt;
     if (this.x2T > 0) this.x2T -= dt;
-    if (this.boardT <= 0 && this.board.visible) this.board.visible = false;
+    if (this.rollBufferT > 0) this.rollBufferT -= dt;
 
-    // jetpack flight
-    if (this.jetpackT > 0) {
-      this.jetpackT -= dt;
-      const targetY = 4.6;
-      this.y += (targetY - this.y) * Math.min(1, dt * 6);
-      this.vy = 0;
-      this.onGround = false;
-      if (this.jetpackT <= 0) { this.vy = 0; }
-    } else {
-      // lateral
-      const tx = CFG.laneX[this.lane];
-      this.x += (tx - this.x) * Math.min(1, dt * CFG.laneSnap);
-      // vertical
-      if (!this.onGround) {
-        this.vy += CFG.gravity * dt;
-        this.y += this.vy * dt;
-        if (this.y <= GROUND_Y) {
-          this.y = GROUND_Y;
-          this.vy = 0;
-          this.onGround = true;
+    // lateral
+    const tx = CFG.laneX[this.lane];
+    this.x += (tx - this.x) * Math.min(1, dt * CFG.laneSnap);
+    // vertical
+    if (!this.onGround) {
+      this.vy += CFG.gravity * dt;
+      this.y += this.vy * dt;
+      if (this.y <= GROUND_Y) {
+        this.y = GROUND_Y;
+        this.vy = 0;
+        this.onGround = true;
+        // buffered ↓ pressed in the air -> slide immediately on landing
+        if (this.rollBufferT > 0) {
+          this.rollT = CFG.rollTime;
+          this.rollBufferT = 0;
         }
       }
     }
@@ -122,10 +109,9 @@ export class Player {
 
     // ---- procedural animation ----
     const j = this.j;
-    const flying = this.jetpackT > 0;
-    const boarding = this.boardT > 0;
+    let slideDip = 0;
 
-    if (this.onGround && !this.rolling && !flying && !boarding) {
+    if (this.onGround && !this.rolling) {
       this.runPhase += dt * (4.5 + speed * 0.55);
       const s = Math.sin(this.runPhase);
       const c = Math.cos(this.runPhase);
@@ -139,46 +125,43 @@ export class Player {
       j.torso.position.y = 0.80 + Math.abs(c) * 0.05;
       j.head.rotation.x = -0.1;
     } else if (this.rolling) {
-      const k = 1 - this.rollT / CFG.rollTime;
-      j.torso.rotation.x = -k * Math.PI * 2 * 0.9 - 0.2;
-      j.legL.rotation.x = 0.9;
-      j.legR.rotation.x = 0.7;
-      j.armL.rotation.x = 0.8;
-      j.armR.rotation.x = 0.8;
-      j.torso.position.y = 0.62;
-    } else if (flying) {
-      j.legL.rotation.x = 0.25;
-      j.legR.rotation.x = -0.15;
-      j.armL.rotation.x = -2.6;
-      j.armR.rotation.x = -2.6;
-      j.torso.rotation.x = 0.05;
-      j.torso.position.y = 0.80;
-    } else if (boarding) {
-      j.legL.rotation.x = 0.18;
-      j.legR.rotation.x = -0.12;
-      j.armL.rotation.x = -0.3;
-      j.armR.rotation.x = 0.3;
-      j.armL.rotation.z = 0.5;
-      j.armR.rotation.z = -0.5;
-      j.torso.rotation.x = 0.1;
-      j.torso.position.y = 0.74 + Math.sin(t * 6) * 0.02;
+      // Proper slide (not a somersault): recline back, legs straight out
+      // in front, body dropped low, arms trailing. Blend eases in/out so
+      // the pose never snaps at the start or end of the slide.
+      const blendIn = (CFG.rollTime - this.rollT) / 0.08;
+      const blendOut = this.rollT / 0.18;
+      let b = Math.max(0, Math.min(1, blendIn, blendOut));
+      b = b * b * (3 - 2 * b); // smoothstep
+      slideDip = 0.5 * b;
+      j.torso.rotation.x = 1.05 * b;
+      j.torso.position.y = 0.80 - 0.38 * b;
+      j.legL.rotation.x = 1.35 * b;
+      j.legR.rotation.x = 1.22 * b;
+      j.armL.rotation.x = -0.75 * b;
+      j.armR.rotation.x = -0.75 * b;
+      j.armL.rotation.z = 0.35 * b;
+      j.armR.rotation.z = -0.35 * b;
+      j.head.rotation.x = -0.35 * b;
     } else {
       // airborne
       j.legL.rotation.x = -0.55;
       j.legR.rotation.x = 0.35;
       j.armL.rotation.x = -0.6;
       j.armR.rotation.x = -0.6;
+      j.armL.rotation.z = 0.12;
+      j.armR.rotation.z = -0.12;
       j.torso.rotation.x = 0.2;
       j.torso.position.y = 0.80;
+      j.head.rotation.x = -0.1;
     }
 
     // lean into lane changes
-    const tx = CFG.laneX[this.lane];
-    this.lean += ((tx - this.x) * 0.22 - this.lean) * Math.min(1, dt * 10);
+    const tx2 = CFG.laneX[this.lane];
+    this.lean += ((tx2 - this.x) * 0.22 - this.lean) * Math.min(1, dt * 10);
     this.root.rotation.z = -this.lean;
     this.root.rotation.y = this.lean * 0.6;
 
     this.root.position.x = this.x;
-    this.root.position.y = this.y;
+    this.root.position.y = this.y - slideDip;
   }
 }

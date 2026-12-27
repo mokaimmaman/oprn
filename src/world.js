@@ -182,13 +182,9 @@ export class World {
         s = 0.85 + Math.random() * 0.4;
         x = side * (10.55 + Math.random() * 0.9);
         y = 0;
-      } else if (Math.random() < 0.5) {
-        // sidewalk strip, top y=0.19
-        s = 0.8 + Math.random() * 0.7;
-        x = side * (4.5 + Math.random() * 1.9);
-        y = 0.19;
       } else {
-        // grass strip, top y=0.10
+        // grass strip only (top y=0.10) — the sidewalk stays completely
+        // clear: nothing stands on the footpath
         s = 0.8 + Math.random() * 0.7;
         x = side * (7.3 + Math.random() * 1.5);
         y = 0.10;

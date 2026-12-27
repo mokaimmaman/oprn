@@ -187,18 +187,20 @@ function onPauseKey() {
 function onDebug() { debugOn = !debugOn; ui.setDebug(debugOn); }
 function onMute() {
   audio.setMuted(!audio.muted);
-  document.getElementById('btnMute').textContent = audio.muted ? '🔇' : '🔊';
+  const b = document.getElementById('btnMute');
+  if (b) b.textContent = audio.muted ? '🔇' : '🔊';
 }
 
 function wireUI() {
-  ui.el.runBtn.addEventListener('click', () => { audio.sfx('click'); startRun(); });
-  ui.el.restartBtn.addEventListener('click', () => { audio.sfx('click'); startRun(); });
-  ui.el.reviveBtn.addEventListener('click', () => { audio.sfx('click'); revive(false); });
-  ui.el.resumeBtn.addEventListener('click', () => { audio.sfx('click'); pause(false); });
-  ui.el.pauseBtn.addEventListener('click', () => {
+  const on = (el, fn) => { if (el) el.addEventListener('click', fn); };
+  on(ui.el.runBtn, () => { audio.sfx('click'); startRun(); });
+  on(ui.el.restartBtn, () => { audio.sfx('click'); startRun(); });
+  on(ui.el.reviveBtn, () => { audio.sfx('click'); revive(false); });
+  on(ui.el.resumeBtn, () => { audio.sfx('click'); pause(false); });
+  on(ui.el.pauseBtn, () => {
     if (state === 'run') pause(true); else if (state === 'pause') pause(false);
   });
-  ui.el.muteBtn.addEventListener('click', onMute);
+  on(ui.el.muteBtn, onMute);
 }
 
 function onResize() {
@@ -391,7 +393,7 @@ function loop(t) {
       const info = renderer.info;
       const mem = performance.memory ?
         (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + 'MB' : 'n/a';
-      ui.setDebug(
+      ui.setDebugText(
         `fps ${fps.toFixed(0)}  frame ${fpsMs.toFixed(1)}ms\n` +
         `calls ${info.render.calls}  tris ${info.render.triangles}\n` +
         `geos ${info.memory.geometries}  texs ${info.memory.textures}\n` +
@@ -424,12 +426,17 @@ window.addEventListener('error', (e) => {
   // only take over the screen if we never got past boot
   const el = document.getElementById('loading');
   if (el && el.style.display !== 'none') {
-    el.textContent = 'error: ' + e.message;
+    const fr = e.error && e.error.stack ? e.error.stack.split('\n')[1] || '' : '';
+    el.textContent = 'error: ' + e.message + (fr ? '\n' + fr.trim() : '');
   }
 });
 
 boot().catch((e) => {
   const el = document.getElementById('loading');
-  if (el) { el.style.display = 'flex'; el.textContent = 'boot error: ' + e.message; }
+  if (el) {
+    const fr = e && e.stack ? String(e.stack).split('\n')[1] || '' : '';
+    el.style.display = 'flex';
+    el.textContent = 'boot error: ' + e.message + (fr ? '\n' + fr.trim() : '');
+  }
   console.error(e);
 });

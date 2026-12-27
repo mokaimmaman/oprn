@@ -73,7 +73,6 @@ export class AudioSys {
       case 'jump': this._env('sine', 300, 700, t, 0.18, 0.2); break;
       case 'roll': this._noise(t, 0.15, 0.15, 600); break;
       case 'crash': this._noise(t, 0.4, 0.5, 100); this._env('sawtooth', 200, 40, t, 0.4, 0.4); break;
-      case 'board': this._env('sine', 200, 500, t, 0.25, 0.25); break;
       case 'power': this._env('square', 500, 1000, t, 0.1, 0.15); this._env('square', 700, 1400, t + 0.08, 0.1, 0.15); this._env('square', 900, 1800, t + 0.16, 0.14, 0.15); break;
       case 'click': this._env('square', 600, 600, t, 0.05, 0.1); break;
     }

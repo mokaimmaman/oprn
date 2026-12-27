@@ -64,8 +64,8 @@ export class Models {
     const loader = new GLTFLoader();
     const names = [
       'character', 'guard', 'dog', 'barrier', 'lowbar',
-      'coin', 'power_magnet', 'power_jetpack', 'power_sneakers',
-      'power_x2', 'hoverboard', 'key', 'tree', 'building_a',
+      'coin', 'power_magnet', 'power_sneakers',
+      'power_x2', 'key', 'tree', 'building_a',
       'building_b', 'lamp', 'fence',
     ];
     let done = 0;

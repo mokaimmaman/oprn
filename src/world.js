@@ -71,15 +71,17 @@ function buildSegmentGeometry() {
   // curbs
   box(arr, 0, -3.95, 0.05, 0, 0.35, 0.4, L, CURB);
   box(arr, 0,  3.95, 0.05, 0, 0.35, 0.4, L, CURB);
-  // concrete sidewalks (raised)
-  box(arr, 0, -5.35, 0.02, 0, 2.45, 0.34, L, SIDEWALK);
-  box(arr, 0,  5.35, 0.02, 0, 2.45, 0.34, L, SIDEWALK);
-  // grassy verges
+  // concrete sidewalks (raised, top y=0.19) — extended to meet the grass
+  // so there is no gap strip with no surface under the props
+  box(arr, 0, -5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
+  box(arr, 0,  5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
+  // grassy verges (top y=0.10)
   box(arr, 0, -8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
   box(arr, 0,  8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
-  // outer sand
-  box(arr, 0, -10.35, -0.12, 0, 2.6, 0.2, L, SAND);
-  box(arr, 0,  10.35, -0.12, 0, 2.6, 0.2, L, SAND);
+  // building plots (top y=0, flat, |x| 8..14) — buildings sit flush on
+  // this, never floating over the road
+  box(arr, 0, -11.0, -0.10, 0, 6.0, 0.2, L, SAND);
+  box(arr, 0, 11.0, -0.10, 0, 6.0, 0.2, L, SAND);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(arr.pos, 3));
@@ -143,6 +145,7 @@ export class World {
     for (const [name, count] of plan) {
       for (let i = 0; i < count; i++) {
         const p = models.instantiate(name);
+        p.userData.propType = name;
         p.visible = false;
         scene.add(p);
         this.props.push(p);
@@ -169,11 +172,29 @@ export class World {
       if (p.parent) p.parent.remove(p);
       p.visible = true;
       const side = Math.random() < 0.5 ? -1 : 1;
-      const x = side * (6.2 + Math.random() * 2.5);
       const z = (Math.random() - 0.5) * CFG.segLen;
-      p.position.set(x, 0, z);
+      const type = p.userData.propType;
+      let x, y, s;
+      if (type === 'building_a' || type === 'building_b') {
+        // Buildings go on the flat plots (top y=0) far enough out that the
+        // whole footprint rests on ground at or above y=0 (plot flush,
+        // grass edge slightly sunk) — never floating over the road.
+        s = 0.85 + Math.random() * 0.4;
+        x = side * (10.55 + Math.random() * 0.9);
+        y = 0;
+      } else if (Math.random() < 0.5) {
+        // sidewalk strip, top y=0.19
+        s = 0.8 + Math.random() * 0.7;
+        x = side * (4.5 + Math.random() * 1.9);
+        y = 0.19;
+      } else {
+        // grass strip, top y=0.10
+        s = 0.8 + Math.random() * 0.7;
+        x = side * (7.3 + Math.random() * 1.5);
+        y = 0.10;
+      }
+      p.position.set(x, y, z);
       p.rotation.y = (Math.random() - 0.5) * 0.6 + (side < 0 ? Math.PI / 2 : -Math.PI / 2);
-      const s = 0.8 + Math.random() * 0.7;
       p.scale.setScalar(s);
       seg.add(p);
     }

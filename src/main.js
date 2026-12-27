@@ -24,7 +24,7 @@ let state = 'boot'; // boot | menu | run | catch | over | pause
 let prevState = 'menu';
 let runTime = 0, dist = 0, score = 0, coins = 0, keys = 0;
 let best = Number(localStorage.getItem('opensurfers_best') || 0);
-let invulnT = 0, catchT = 0, boardAccum = 0;
+let invulnT = 0, catchT = 0;
 let guard = null, dog = null;
 let fov = CFG.fovBase;
 let debugOn = false, dbgAccum = 0, fps = 60, fpsMs = 16;
@@ -69,7 +69,7 @@ async function boot() {
   wireUI();
   input.init({
     left: onLeft, right: onRight, jump: onJump, roll: onRoll,
-    board: onBoard, pause: onPauseKey, debug: onDebug, mute: onMute,
+    pause: onPauseKey, debug: onDebug, mute: onMute,
   });
   addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', () => {
@@ -113,9 +113,9 @@ function resetRun() {
   pickups.reset();
   particles.reset();
   player.reset();
-  dist = 0; runTime = 0; score = 0; coins = 0; boardAccum = 0;
+  dist = 0; runTime = 0; score = 0; coins = 0;
   invulnT = 0;
-  ui.setScore(0); ui.setCoins(0); ui.setKeys(keys); ui.setBoards(player.boardCount);
+  ui.setScore(0); ui.setCoins(0); ui.setKeys(keys);
   ui.setMult(1); ui.setPower(null);
 }
 
@@ -176,15 +176,9 @@ function onRight() { if (state === 'run') player.moveRight(); }
 function onJump() {
   if (state === 'run') {
     if (player.jump()) audio.sfx('jump');
-  } else if (state === 'menu') startRun();
+  } else if (state === 'menu' || state === 'over') startRun(); // Space/↑ = RUN! / replay
 }
 function onRoll() { if (state === 'run') { if (player.roll()) audio.sfx('roll'); } }
-function onBoard() {
-  if (state === 'run' && player.useBoard()) {
-    audio.sfx('board');
-    particles.burst(player.x, 0.4, 0, 'blue', 10);
-  }
-}
 
 function onPauseKey() {
   if (state === 'run') pause(true);
@@ -232,16 +226,6 @@ function simulate(dt) {
 
   if (invulnT > 0) invulnT -= dt;
 
-  // hoverboard drip
-  boardAccum += dz;
-  if (boardAccum > CFG.hoverboard.everyM) {
-    boardAccum = 0;
-    if (player.boardCount < CFG.hoverboard.max) {
-      player.boardCount++;
-      ui.setBoards(player.boardCount);
-    }
-  }
-
   // score & multiplier
   const mult = currentMult();
   score += dz * mult;
@@ -272,7 +256,6 @@ function onCollect(kind, x, y, z) {
     const type = kind.slice(6);
     const dur = CFG.puTime[type];
     if (type === 'magnet') player.magnetT = dur;
-    if (type === 'jetpack') player.jetpackT = dur;
     if (type === 'sneakers') player.sneakersT = dur;
     if (type === 'x2') player.x2T = dur;
     particles.burst(x, y, z, 'white', 10);
@@ -281,7 +264,7 @@ function onCollect(kind, x, y, z) {
 }
 
 function checkCollisions() {
-  if (invulnT > 0 || player.jetpackT > 0) return;
+  if (invulnT > 0) return;
   const px = player.x, py = player.y;
   const headY = py + (player.rolling ? 0.7 : 1.5);
   for (const a of spawner.active) {
@@ -298,14 +281,6 @@ function checkCollisions() {
 }
 
 function crash() {
-  if (player.boardT > 0) {
-    player.boardT = 0;
-    player.board.visible = false;
-    invulnT = 1.2;
-    particles.burst(player.x, 1, 0, 'blue', 14);
-    audio.sfx('board');
-    return;
-  }
   if (SOAK) { revive(true); return; }
   state = 'catch';
   catchT = 0;
@@ -433,7 +408,7 @@ function loop(t) {
 function updatePowerHud() {
   let type = null, rem = 0, tot = 1;
   const cands = [
-    ['magnet', player.magnetT], ['jetpack', player.jetpackT],
+    ['magnet', player.magnetT],
     ['sneakers', player.sneakersT], ['x2', player.x2T],
   ];
   for (const [ty, v] of cands) {

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+# GitHub Pages staging folder (created by deploy-pages.yml)
+_site/

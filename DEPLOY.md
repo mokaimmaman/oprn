@@ -7,7 +7,10 @@
   `index.html`, `src/`, `assets/`, `vendor/`, `tools/` ইত্যাদি।
   (না হলে GitHub Pages root-এ `index.html` না পেয়ে 404 দিত।)
 - কাজ শেষে **`open.zip` delete করে দেওয়া হয়েছে।**
-- দুইটা GitHub Actions workflow যোগ করা হয়েছে:
+- দুইটা GitHub Actions workflow তৈরি করা হয়েছে (agent token-এর
+  `workflows` permission না থাকায় সেগুলো PR #1-এ push করা যায়নি —
+  সম্পূর্ণ YAML PR #1-এর description-এ দেওয়া আছে, `main`-এ
+  `.github/workflows/`-এ যোগ করলেই সক্রিয় হবে):
   - `.github/workflows/unzip-zip.yml` — zip → unzip + zip delete + commit back
   - `.github/workflows/deploy-pages.yml` — সাইট GitHub Pages-এ live deploy
 
@@ -52,15 +55,25 @@ Arena থেকে branch-টা apply/PR করার পর GitHub-এ:
 
 ### ধাপ 2 — GitHub Pages চালু করুন (একবারই)
 
-1. **Settings → Pages** →
-   **Build and deployment → Source: `GitHub Actions`** সিলেক্ট করুন
-   (Branch অপশনটা নয় — workflow সেইভাবেই সাজানো)।
-2. **Actions** ট্যাবে "Deploy site to GitHub Pages" workflow চলবে;
-   কোনো কারণে auto-run না হলে ওখান থেকে **Run workflow** চাপুন।
-3. Workflow সবুজ ✓ হলে সাইট live:
+> ⚠️ **404 আসার কারণ:** Source `GitHub Actions` দেওয়া থাকলে GitHub
+> একটা workflow দিয়ে deploy আশা করে। কিন্তু `.github/workflows/`
+> ফাইল দুটো PR #1-এ ছিল না (agent token-এর `workflows` permission
+> ছিল না) — তাই কখনো deploy হয়নি, আর সাইট 404 দেখাচ্ছে।
+> Workflow ফাইল যোগ না করা পর্যন্ত নিচের **branch** পদ্ধতিটাই ব্যবহার করুন:
+
+1. 👉 https://github.com/mokaimmaman/oprn/settings/pages খুলুন
+2. **Build and deployment → Source: `Deploy from a branch`** সিলেক্ট করুন
+   (এখন `GitHub Actions` দেওয়া আছে — সেটা বদলান)।
+3. **Branch: `main` / `(root)`** সিলেক্ট করে **Save** চাপুন।
+4. ১–২ মিনিট অপেক্ষা করুন, তারপর refresh করুন — সাইট live:
    `https://mokaimmaman.github.io/oprn/`
-4. এরপর থেকে `main`-এ code push করলেই auto-deploy হবে
-   (শুধু `.md` / workflow বদলালে deploy skip করে)।
+   (`index.html` root-এই আছে, তাই workflow/build ছাড়াই চলবে;
+   `.nojekyll` থাকায় `assets/` ঠিকমতো serve হবে।)
+
+পরে চাইলে PR #1-এর description থেকে দুইটা workflow YAML copy করে
+`.github/workflows/`-এ যোগ করে Source আবার `GitHub Actions`-এ
+ফিরিয়ে নেওয়া যাবে — তখন `main`-এ push করলেই auto-deploy হবে
+(শুধু `.md` / workflow বদলালে deploy skip করে)।
 
 ভুলে `main`-এ সরাসরি zip push করলেও চিন্তা নেই: `deploy-pages.yml`-এ safety-net
 step আছে — runner-এর ভিতরে unzip করে ঠিক সাইটটাই deploy করবে, আর

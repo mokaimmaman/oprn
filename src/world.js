@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Noise2D, seededRng } from './noise.js';
-import { makeGroundMaps, makeFacadeTextures, makeCloudTexture, applyPhotoMap } from './textures.js';
+import { makeGroundMaps, makeFacadeTextures, makeCloudTexture, applyPhotoMap, applySurfacePhoto } from './textures.js';
 
 // ---------------------------------------------------------------------------
 // Merged segment geometry: 3-lane asphalt road + dashed lane markings +
@@ -51,6 +51,7 @@ function buildSegmentGeometry() {
   //  rest     — paint markings, grass, plots (procedural grain material)
   const road = { pos: [], col: [], uv: [], idx: [] };
   const conc = { pos: [], col: [], uv: [], idx: [] };
+  const grass = { pos: [], col: [], uv: [], idx: [] };
   const rest = { pos: [], col: [], uv: [], idx: [] };
   const ASPHALT_DK = 0xd9d9d9, CURB = 0xe2e2e2;
   const SIDEWALK = 0xf4f4f4, GRASS = 0x7ccf5e, SAND = 0xe8c78f, PAINT = 0xf4f4f0, YELLOW = 0xf2c230;
@@ -85,9 +86,9 @@ function buildSegmentGeometry() {
   box(conc, 0,  3.95, 0.05, 0, 0.35, 0.4, L, CURB);
   box(conc, 0, -5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
   box(conc, 0,  5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
-  // grassy verges (top y=0.10)
-  box(rest, 0, -8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
-  box(rest, 0,  8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
+  // grassy verges (top y=0.10) — photo grass, near-white vertex tint
+  box(grass, 0, -8.05, -0.05, 0, 2.0, 0.3, L, 0xe9f3da);
+  box(grass, 0,  8.05, -0.05, 0, 2.0, 0.3, L, 0xe9f3da);
   // building plots (top y=0, flat, |x| 8..14) — buildings sit flush on
   // this, never floating over the road
   box(rest, 0, -11.0, -0.10, 0, 6.0, 0.2, L, SAND);
@@ -102,7 +103,7 @@ function buildSegmentGeometry() {
     geo.computeVertexNormals();
     return geo;
   };
-  return { road: finish(road), concrete: finish(conc), rest: finish(rest) };
+  return { road: finish(road), concrete: finish(conc), grass: finish(grass), rest: finish(rest) };
 }
 
 // ---------------------------------------------------------------------------
@@ -125,10 +126,15 @@ function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
   const facadeMat = new THREE.MeshStandardMaterial({
     map: tex.map, normalMap: tex.normalMap,
     normalScale: new THREE.Vector2(0.45, 0.45),
-    color: tint, metalness: 0.04, roughness: 0.82, envMapIntensity: 0.5,
+    color: tint, metalness: 0.04, roughness: 0.82, envMapIntensity: 0.5, aoMapIntensity: 0.7,
   });
-  applyPhotoMap(facadeMat, 'normalMap', 'concreteNormal', 'concrete_normal.jpg');
-  applyPhotoMap(facadeMat, 'roughnessMap', 'concreteRough', 'concrete_roughness.jpg');
+  if (tex.photo) {
+    // photoreal glass-tower facade set replaces the canvas maps on load
+    applyPhotoMap(facadeMat, 'map', tex.photoKey + 'Color', tex.photo + '_color.jpg', { srgb: true });
+    applyPhotoMap(facadeMat, 'normalMap', tex.photoKey + 'Normal', tex.photo + '_normal.jpg');
+    applyPhotoMap(facadeMat, 'roughnessMap', tex.photoKey + 'Rough', tex.photo + '_roughness.jpg');
+    applyPhotoMap(facadeMat, 'aoMap', tex.photoKey + 'AO', tex.photo + '_ao.jpg');
+  }
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xb9bec6, metalness: 0.0, roughness: 0.7, envMapIntensity: 0.4 });
   const doorMat = new THREE.MeshStandardMaterial({ color: 0x33404c, metalness: 0.6, roughness: 0.35, envMapIntensity: 0.9 });
   const wallMats = [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat];
@@ -202,10 +208,12 @@ export class World {
     scene.add(this.sun.target);
 
     // far ground plane (static)
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(500, 500),
-      new THREE.MeshStandardMaterial({ color: 0xd9c78f, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.3 })
-    );
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0xe3e0bd, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.3, aoMapIntensity: 0.5 });
+    applyPhotoMap(groundMat, 'map', 'grassFarColor', 'grass_color.jpg', { srgb: true, repeat: [120, 120] });
+    applyPhotoMap(groundMat, 'normalMap', 'grassFarNormal', 'grass_normal.jpg', { repeat: [120, 120] });
+    applyPhotoMap(groundMat, 'roughnessMap', 'grassFarRough', 'grass_roughness.jpg', { repeat: [120, 120] });
+    applyPhotoMap(groundMat, 'aoMap', 'grassFarAO', 'grass_ao.jpg', { repeat: [120, 120] });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.28;
     ground.receiveShadow = true;
@@ -220,8 +228,8 @@ export class World {
     this.groundMaps = makeGroundMaps(991);
     this.facadeTexs = [
       makeFacadeTextures(11, 5, 9),
-      makeFacadeTextures(23, 4, 7),
-      makeFacadeTextures(37, 6, 11),
+      { ...makeFacadeTextures(23, 4, 7), photoKey: 'facB', photo: 'facade_b' },
+      { ...makeFacadeTextures(37, 6, 11), photoKey: 'facA', photo: 'facade_a' },
     ];
     this.cloudTex = makeCloudTexture(55);
     this.roofMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.4 });
@@ -236,14 +244,23 @@ export class World {
     // segments; maps patch in when loaded, procedural until then)
     this.roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.3 });
     this.roadMat.normalScale.set(0.85, 0.85);
+    this.roadMat.aoMapIntensity = 0.9;
     applyPhotoMap(this.roadMat, 'map', 'asphaltColor', 'asphalt_color.jpg', { srgb: true });
     applyPhotoMap(this.roadMat, 'normalMap', 'asphaltNormal', 'asphalt_normal.jpg');
     applyPhotoMap(this.roadMat, 'roughnessMap', 'asphaltRough', 'asphalt_roughness.jpg');
+    applyPhotoMap(this.roadMat, 'aoMap', 'asphaltAO', 'asphalt_ao.jpg'); // baked ambient occlusion
     this.concreteMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.4 });
     this.concreteMat.normalScale.set(0.6, 0.6);
     applyPhotoMap(this.concreteMat, 'map', 'concreteColor', 'concrete_color.jpg', { srgb: true });
     applyPhotoMap(this.concreteMat, 'normalMap', 'concreteNormal', 'concrete_normal.jpg');
     applyPhotoMap(this.concreteMat, 'roughnessMap', 'concreteRough', 'concrete_roughness.jpg');
+
+    this.grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.35, aoMapIntensity: 0.8 });
+    this.grassMat.normalScale.set(0.7, 0.7);
+    applyPhotoMap(this.grassMat, 'map', 'grassColor', 'grass_color.jpg', { srgb: true });
+    applyPhotoMap(this.grassMat, 'normalMap', 'grassNormal', 'grass_normal.jpg');
+    applyPhotoMap(this.grassMat, 'roughnessMap', 'grassRough', 'grass_roughness.jpg');
+    applyPhotoMap(this.grassMat, 'aoMap', 'grassAO', 'grass_ao.jpg'); // baked ambient occlusion
 
     this.segments = [];
     for (let i = 0; i < CFG.segCount; i++) {
@@ -251,8 +268,9 @@ export class World {
       const restMat = this.segMat.clone(); // per-segment tint (rest layer only)
       const road = new THREE.Mesh(this.segGeos.road, this.roadMat);
       const conc = new THREE.Mesh(this.segGeos.concrete, this.concreteMat);
+      const grassM = new THREE.Mesh(this.segGeos.grass, this.grassMat);
       const rest = new THREE.Mesh(this.segGeos.rest, restMat);
-      for (const mm of [road, conc, rest]) {
+      for (const mm of [road, conc, grassM, rest]) {
         mm.receiveShadow = true;
         mm.userData.terrain = true; // kept across segment recycling
         seg.add(mm);
@@ -281,6 +299,11 @@ export class World {
             if (o.isMesh && o.material && o.material.color) {
               o.material = o.material.clone();
               o.material.color.offsetHSL((tr() - 0.5) * 0.04, 0, (tr() - 0.5) * 0.09);
+              // photo maps must be (re)applied to the CLONE — template
+              // callbacks never reach it (this caused pale/white trunks)
+              if (o.geometry && o.geometry.attributes && o.geometry.attributes.uv) {
+                applySurfacePhoto(o.material);
+              }
             }
           });
         }

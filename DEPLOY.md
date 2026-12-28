@@ -127,3 +127,21 @@ application/vnd.github.raw" > file.jpg`.
 
 To swap a texture: overwrite the matching file in
 `assets/textures/` (same name/size class) — no code change needed.
+
+## Round 2 texture upgrades (2026-12-27)
+
+- **Ambient occlusion**: baked AO maps from the same ambientCG assets
+  (asphalt/bark/leaves/grass/facades) wired as `aoMap`. The vendored
+  three.js has no postprocessing passes, so SSAO isn't available;
+  baked AO is the standard game workflow anyway and costs nothing
+  per-frame. Concrete016 ships no AO map upstream — sidewalk AO
+  omitted.
+- **Trunk whiteness bug (fixed)**: tree materials are cloned for
+  per-tree tinting AFTER template photo assignment, so bark colours
+  (set to white at tune time) reached clones but the bark photo did
+  not. Colour tints now apply in the photo's `onAssign` callback, and
+  the tint loop re-applies surface photos to each clone.
+- **Character**: Fabric001/005/002/018/019 photo fabrics on
+  hoodie/jeans/caps/guard uniform/dog (all character GLBs have UVs),
+  plus runtime hood + drawstrings. Joint hierarchy untouched.
+- **New sets**: Facade025A/B glass towers, Grass001 verges/horizon.

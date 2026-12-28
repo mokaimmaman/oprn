@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { applyPhotoMap } from './textures.js';
+import { applyPhotoMap, applySurfacePhoto } from './textures.js';
 import { CFG } from './config.js';
 
 // High-poly procedural road car: extruded bevelled side-profile body,
@@ -15,7 +15,7 @@ function buildCarTemplate() {
   // PBR car paint: metallic base + clearcoat lacquer over it
   const body = new THREE.MeshPhysicalMaterial({
     color: 0xd93a2b, metalness: 0.65, roughness: 0.9, // x metal roughnessMap below (~0.4)
-    clearcoat: 1.0, clearcoatRoughness: 0.14, envMapIntensity: 1.15,
+    clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.15,
   });
   body.name = 'carBody';
   applyPhotoMap(body, 'roughnessMap', 'metalRough', 'metal_roughness.jpg', { repeat: [0.7, 0.7] });
@@ -173,21 +173,25 @@ function tunePBRMaterials(root) {
       } else {
         std.metalness = 0.0; std.roughness = 0.8; std.envMapIntensity = 0.45;
       }
+      // Clearcoat lacquer on painted metal + gold (physical upgrade of
+      // the standard material, preserving every tuned parameter)
+      if (n === 'red' || n === 'magnetred' || n === 'gold' || n === 'golddark' || n === 'keygold') {
+        const cc = (n === 'red' || n === 'magnetred') ? 0.7 : 0.35;
+        const phys = new THREE.MeshPhysicalMaterial({
+          color: std.color.getHex(), map: std.map || null,
+          normalMap: std.normalMap || null,
+          roughness: std.roughness, metalness: std.metalness,
+          clearcoat: cc, clearcoatRoughness: cc > 0.5 ? 0.28 : 0.2,
+          envMapIntensity: std.envMapIntensity,
+        });
+        phys.name = std.name;
+        std = phys;
+      }
       // Real CC0 photo PBR maps (assets/textures/, see CREDITS.md) —
-      // assigned only where geometry has UVs: tree trunk cylinders get
-      // bark, foliage blobs get leaf litter. Fence wood (box, no UV)
-      // keeps its plain tuned PBR.
+      // only where geometry has UVs (character cloth, tree bark/leaves).
+      // Colour tints land with the photo via onAssign, never before.
       if (o.geometry && o.geometry.attributes && o.geometry.attributes.uv) {
-        if (n === 'wood') {
-          std.color.setHex(0xffffff); // let the bark photo show through
-          applyPhotoMap(std, 'map', 'barkColor', 'bark_color.jpg', { srgb: true, repeat: [2, 2] });
-          applyPhotoMap(std, 'normalMap', 'barkNormal', 'bark_normal.jpg', { repeat: [2, 2] });
-        } else if (n === 'leaf1' || n === 'leaf2') {
-          std.color.multiplyScalar(1.55); // lift photo x green tint
-          applyPhotoMap(std, 'map', 'leavesColor', 'leaves_color.jpg', { srgb: true, repeat: [2, 2] });
-          applyPhotoMap(std, 'normalMap', 'leavesNormal', 'leaves_normal.jpg', { repeat: [2, 2] });
-          applyPhotoMap(std, 'roughnessMap', 'leavesRough', 'leaves_roughness.jpg', { repeat: [2, 2] });
-        }
+        applySurfacePhoto(std);
       }
       return std;
     });
@@ -230,7 +234,7 @@ export class Models {
     for (const c of CFG.carColors) {
       const m = new THREE.MeshPhysicalMaterial({
         color: c, metalness: 0.65, roughness: 0.9, // x metal roughnessMap below (~0.4)
-        clearcoat: 1.0, clearcoatRoughness: 0.14, envMapIntensity: 1.15,
+        clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.15,
       });
       m.name = 'carBody';
       applyPhotoMap(m, 'roughnessMap', 'metalRough', 'metal_roughness.jpg', { repeat: [0.7, 0.7] });

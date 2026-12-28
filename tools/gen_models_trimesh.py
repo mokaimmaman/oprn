@@ -132,10 +132,10 @@ def foliage(r, loc, material, seed=0):
     v = m.vertices
     n = v / np.linalg.norm(v, axis=1, keepdims=True)
     s = seed * 1.37
-    d = (1 + 0.16 * np.sin(4.0 * n[:, 0] + s)
-           + 0.13 * np.sin(5.0 * n[:, 1] + s * 2.1)
-           + 0.11 * np.sin(6.0 * n[:, 2] - s * 1.3)
-           + 0.08 * np.sin(9.0 * (n[:, 0] + n[:, 1]) + s))
+    d = (1 + 0.20 * np.sin(4.0 * n[:, 0] + s)
+           + 0.16 * np.sin(5.0 * n[:, 1] + s * 2.1)
+           + 0.13 * np.sin(6.0 * n[:, 2] - s * 1.3)
+           + 0.10 * np.sin(9.0 * (n[:, 0] + n[:, 1]) + s))
     m.vertices = v * d[:, None]
     u = (0.5 + np.arctan2(n[:, 2], n[:, 0]) / (2 * np.pi) + seed * 0.17) % 1.0
     vv = np.arccos(np.clip(n[:, 1], -1, 1)) / np.pi
@@ -174,26 +174,25 @@ def export(name, parts):
 # ---------------------------------------------------------------- builders
 
 def build_tree():
-    # Tapered trunk in 3 stacked sections + branches reaching into six
-    # displaced-icosphere foliage clusters. Overall ~3.6 m tall, ~2.3 m
-    # canopy — about twice the 1.7 m human, taller than the 3.3 m lamp.
+    # Organic street tree: root flare, a trunk leaning gently as it
+    # tapers through 4 stacked sections, thick limbs, and an
+    # ASYMMETRIC 8-cluster displaced canopy (no two sides alike).
+    # ~3.7 m tall, ~2.8 m canopy — twice the 1.7 m human.
     parts = [
-        cyl(0.14, 0.8, (0, 0, 0.40), P["wood"], sections=20),
-        cyl(0.10, 0.8, (0, 0, 1.15), P["wood"], sections=18),
-        cyl(0.07, 0.7, (0, 0, 1.80), P["wood"], sections=16),
+        cyl(0.20, 0.28, (0, 0, 0.14), P["wood"], sections=20),
+        cyl(0.145, 0.75, (0.02, 0, 0.62), P["wood"], sections=20),
+        cyl(0.105, 0.85, (0.07, 0.02, 1.35), P["wood"], sections=18),
+        cyl(0.07, 0.75, (0.13, 0.03, 2.05), P["wood"], sections=16),
     ]
-    tips = [(0.0, 0.0, 2.85), (0.55, 0.15, 2.45), (-0.55, -0.10, 2.40),
-            (0.10, 0.45, 2.35), (-0.30, -0.40, 2.25), (0.35, -0.35, 2.70)]
+    base = (0.13, 0.03, 1.95)
+    tips = [(0.12, 0.02, 2.95), (0.72, 0.18, 2.62), (-0.62, -0.12, 2.55),
+            (0.18, 0.52, 2.45), (-0.38, -0.45, 2.35), (0.42, -0.42, 2.85),
+            (-0.55, 0.38, 2.90), (0.05, -0.15, 2.20)]
     for tip in tips:
-        parts.append(branch((0, 0, 1.75), tip, 0.045, P["wood"]))
-    parts += [
-        foliage(0.72, tips[0], P["leaf1"], 1),
-        foliage(0.52, tips[1], P["leaf2"], 2),
-        foliage(0.52, tips[2], P["leaf2"], 3),
-        foliage(0.47, tips[3], P["leaf1"], 4),
-        foliage(0.45, tips[4], P["leaf1"], 5),
-        foliage(0.40, tips[5], P["leaf2"], 6),
-    ]
+        parts.append(branch(base, tip, 0.055, P["wood"]))
+    radii = [0.58, 0.52, 0.50, 0.46, 0.44, 0.42, 0.40, 0.38]
+    for i, (tip, r) in enumerate(zip(tips, radii)):
+        parts.append(foliage(r, tip, P["leaf1"] if i % 2 == 0 else P["leaf2"], i + 1))
     return parts
 
 

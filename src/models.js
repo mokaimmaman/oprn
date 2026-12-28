@@ -160,8 +160,20 @@ function tunePBRMaterials(root) {
         std.name = m.name || '';
       }
       const n = (std.name || '').toLowerCase();
-      if (/gold|steel|metal|chrome|silver/.test(n)) {
-        std.metalness = 0.95; std.roughness = 0.3; std.envMapIntensity = 1.15;
+      if (n === 'magnetred') {
+        // painted metal: mostly diffuse red + a whisper of emissive so it
+        // never reads black in shadow (was metalness 0 / rough 0.8 via else)
+        std.metalness = 0.3; std.roughness = 0.45; std.envMapIntensity = 1.1;
+        std.emissive.setHex(0x2a0805);
+      } else if (n === 'red') {
+        std.metalness = 0.15; std.roughness = 0.5; std.envMapIntensity = 0.9;
+      } else if (/gold/.test(n)) {
+        // 0.85 metal keeps a diffuse component: fully metallic gold at
+        // glancing angles mirrored the dark ground bounce and read black
+        std.metalness = 0.85; std.roughness = 0.34; std.envMapIntensity = 1.5;
+        std.emissive.setHex(0x1f1202);
+      } else if (/steel|metal|chrome|silver/.test(n)) {
+        std.metalness = 0.9; std.roughness = 0.32; std.envMapIntensity = 1.35;
       } else if (/win|glass/.test(n)) {
         std.metalness = 0.85; std.roughness = 0.12; std.envMapIntensity = 1.4;
       } else if (/lampwarm|bulb|neon/.test(n)) {
@@ -173,15 +185,18 @@ function tunePBRMaterials(root) {
       } else {
         std.metalness = 0.0; std.roughness = 0.8; std.envMapIntensity = 0.45;
       }
-      // Clearcoat lacquer on painted metal + gold (physical upgrade of
-      // the standard material, preserving every tuned parameter)
-      if (n === 'red' || n === 'magnetred' || n === 'gold' || n === 'golddark' || n === 'keygold') {
-        const cc = (n === 'red' || n === 'magnetred') ? 0.7 : 0.35;
+      // Clearcoat lacquer ONLY on painted red metal (barrier stripes,
+      // magnet body). Gold/gear/key deliberately stay Standard: with a
+      // clearcoat layer their metallic reflections read near-black in
+      // this environment; brighter Standard params look better.
+      if (n === 'red' || n === 'magnetred') {
+        const cc = n === 'magnetred' ? 0.5 : 0.6;
         const phys = new THREE.MeshPhysicalMaterial({
           color: std.color.getHex(), map: std.map || null,
           normalMap: std.normalMap || null,
+          emissive: std.emissive.getHex(),
           roughness: std.roughness, metalness: std.metalness,
-          clearcoat: cc, clearcoatRoughness: cc > 0.5 ? 0.28 : 0.2,
+          clearcoat: cc, clearcoatRoughness: 0.3,
           envMapIntensity: std.envMapIntensity,
         });
         phys.name = std.name;
@@ -212,7 +227,7 @@ export class Models {
     const loader = new GLTFLoader();
     const names = [
       'character', 'guard', 'dog', 'barrier', 'lowbar',
-      'coin', 'power_magnet', 'power_sneakers',
+      'gear', 'power_magnet', 'power_sneakers',
       'power_x2', 'key', 'tree', 'lamp', 'fence',
     ];
     let done = 0;

@@ -37,6 +37,13 @@ for the full design document and research summary.
   slides on landing
 - Buildings grounded flat on their plots (no floating over the road);
   footpath kept completely clear (no trees/lamps/fences on it either)
+- **Gear pickups** replace coins (toothed cog with hub + axle);
+  gold/magnet/key materials brightened (they read near-black with
+  full metalness + clearcoat in the old canvas environment).
+- **Real HDRI sky** (Poly Haven CC0, `assets/env/sky.hdr`) drives
+  the PBR environment lighting via RGBELoader + PMREM, with the
+  procedural canvas sky as instant fallback. Full photorealism
+  audit + GitHub repo research: see `PHOTOREAL.md`.
 - Procedural generation everywhere: seeded value-noise/fBm drives the
   roadside layout and ground tinting; canvas-generated ground-grain,
   building facades (lit/unlit windows) and clouds; buildings are

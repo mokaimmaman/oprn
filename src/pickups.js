@@ -13,7 +13,7 @@ export class Pickups {
     this.models = models;
 
     this.coinPool = new Pool(() => {
-      const c = models.instantiate('coin');
+      const c = models.instantiate('gear'); // gear pickup (legacy 'coin' pool naming)
       scene.add(c);
       return c;
     }, CFG.pools.coins);

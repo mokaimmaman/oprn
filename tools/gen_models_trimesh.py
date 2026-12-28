@@ -244,12 +244,33 @@ def build_lowbar():
     return parts
 
 
-def build_coin():
-    return [
-        cyl(0.24, 0.055, (0, 0, 0), P["gold"], rot=(math.pi / 2, 0, 0), sections=56),
-        torus(0.24, 0.030, (0, 0, 0), P["goldDark"], rot=(math.pi / 2, 0, 0), major=56, minor=18),
-        star_xz(0.155, 0.070, 0.08, (0, 0, 0), P["goldDark"]),
-    ]
+def build_gear():
+    # Gear/cog pickup (replaces the coin): toothed profile with a centre
+    # hole, extruded, plus hub, axle and dark recess dots. Face normal
+    # along authored Y so in glTF it spins around Y like a coin did.
+    teeth = 10
+    r_tip, r_root, r_hole, depth = 0.28, 0.22, 0.09, 0.09
+    pts = []
+    for i in range(teeth):
+        a0 = i * 2 * math.pi / teeth
+        for frac, r in [(0.0, r_root), (0.36, r_root), (0.48, r_tip),
+                        (0.62, r_tip), (0.74, r_root)]:
+            a = a0 + frac * 2 * math.pi / teeth
+            pts.append((r * math.cos(a), r * math.sin(a)))
+    hole = [(r_hole * math.cos(a), r_hole * math.sin(a))
+            for a in [j * 2 * math.pi / 28 for j in range(28)]][::-1]
+    disc = trimesh.creation.extrude_polygon(Polygon(pts, holes=[hole]), height=depth)
+    disc.apply_transform(xf(rot=(math.pi / 2, 0, 0)))
+    disc.apply_transform(xf(loc=(0, depth / 2, 0)))
+    disc.visual = trimesh.visual.TextureVisuals(uv=None, material=P["gold"])
+    parts = [disc]
+    parts.append(cyl(0.115, 0.16, (0, 0, 0), P["goldDark"], rot=(math.pi / 2, 0, 0), sections=28))
+    parts.append(cyl(0.045, 0.24, (0, 0, 0), P["steel"], rot=(math.pi / 2, 0, 0), sections=20))
+    for k in range(5):
+        a = k * 2 * math.pi / 5 + 0.31
+        parts.append(cyl(0.030, 0.11, (0.16 * math.cos(a), 0, 0.16 * math.sin(a)),
+                         P["dark"], rot=(math.pi / 2, 0, 0), sections=14))
+    return parts
 
 
 def build_key():
@@ -307,7 +328,7 @@ def build_x2():
 if __name__ == "__main__":
     for name, fn in [
         ("tree", build_tree), ("lamp", build_lamp), ("fence", build_fence),
-        ("barrier", build_barrier), ("lowbar", build_lowbar), ("coin", build_coin),
+        ("barrier", build_barrier), ("lowbar", build_lowbar), ("gear", build_gear),
         ("key", build_key), ("power_magnet", build_magnet),
         ("power_sneakers", build_sneakers), ("power_x2", build_x2),
     ]:

@@ -36,7 +36,13 @@ for the full design document and research summary.
   (roll) reworked: reclined slide pose, ↓ in mid-air slams down and
   slides on landing
 - Buildings grounded flat on their plots (no floating over the road);
-  game-over RUN AGAIN button works on touch (overlay taps no longer
+  footpath kept completely clear (no trees/lamps/fences on it either)
+- Procedural generation everywhere: seeded value-noise/fBm drives the
+  roadside layout and ground tinting; canvas-generated ground-grain,
+  building facades (lit/unlit windows) and clouds; buildings are
+  generated per-seed with varied footprints/heights/rooftop blocks,
+  lamps/fences align like real street furniture, plus distant skyline
+- Game-over RUN AGAIN button works on touch (overlay taps no longer
   blocked), Space also restarts after game over
 
 ## Run it

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Noise2D, seededRng } from './noise.js';
-import { makeGroundGrainTexture, makeFacadeTexture, makeCloudTexture } from './textures.js';
+import { makeGroundMaps, makeFacadeTextures, makeCloudTexture } from './textures.js';
 
 // ---------------------------------------------------------------------------
 // Merged segment geometry: 3-lane asphalt road + dashed lane markings +
@@ -116,9 +116,13 @@ function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
     rand() < 0.5 ? 0.06 + rand() * 0.05 : 0.52 + rand() * 0.08,
     0.08 + rand() * 0.14,
     0.74 + rand() * 0.18);
-  const facadeMat = new THREE.MeshLambertMaterial({ map: tex, color: tint });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0xb9bec6 });
-  const doorMat = new THREE.MeshLambertMaterial({ color: 0x33404c });
+  const facadeMat = new THREE.MeshStandardMaterial({
+    map: tex.map, normalMap: tex.normalMap,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    color: tint, metalness: 0.04, roughness: 0.82, envMapIntensity: 0.5,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xb9bec6, metalness: 0.0, roughness: 0.7, envMapIntensity: 0.4 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x33404c, metalness: 0.6, roughness: 0.35, envMapIntensity: 0.9 });
   const wallMats = [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat];
   const g = new THREE.Group();
   const addBox = (w, h, d, mat, x, y, z) => {
@@ -172,12 +176,15 @@ export class World {
     scene.fog = new THREE.Fog(CFG.fog.color, CFG.fog.near, CFG.fog.far);
 
     // lights
-    this.hemi = new THREE.HemisphereLight(0xbfe3ff, 0xd9c79a, 1.15);
+    this.hemi = new THREE.HemisphereLight(0xbfe3ff, 0xd9c79a, 0.55); // env IBL carries the rest
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff2d9, 2.2);
     this.sun.position.set(14, 24, 10);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.02;
+    this.sun.shadow.radius = 4;
     const sc = this.sun.shadow.camera;
     sc.left = -18; sc.right = 18; sc.top = 24; sc.bottom = -24;
     sc.near = 4; sc.far = 70;
@@ -187,7 +194,7 @@ export class World {
     // far ground plane (static)
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(500, 500),
-      new THREE.MeshLambertMaterial({ color: 0xd9c78f })
+      new THREE.MeshStandardMaterial({ color: 0xd9c78f, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.3 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.28;
@@ -200,18 +207,24 @@ export class World {
     // road segments — one shared geometry (per-segment material clone so
     // procedural noise can tint each stretch of ground slightly)
     this.segGeo = buildSegmentGeometry();
-    this.grainTex = makeGroundGrainTexture(991);
+    this.groundMaps = makeGroundMaps(991);
     this.facadeTexs = [
-      makeFacadeTexture(11, 5, 9),
-      makeFacadeTexture(23, 4, 7),
-      makeFacadeTexture(37, 6, 11),
+      makeFacadeTextures(11, 5, 9),
+      makeFacadeTextures(23, 4, 7),
+      makeFacadeTextures(37, 6, 11),
     ];
     this.cloudTex = makeCloudTexture(55);
-    this.roofMat = new THREE.MeshLambertMaterial({ color: 0x5a6068 });
+    this.roofMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.4 });
     this.skylineGeo = new THREE.BoxGeometry(1, 1, 1);
     this.skylineGeo.translate(0, 0.5, 0); // origin at base for height scaling
-    this.skylineMat = new THREE.MeshLambertMaterial({ color: 0x86a3c0 });
-    this.segMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.grainTex });
+    this.skylineMat = new THREE.MeshStandardMaterial({ color: 0x86a3c0, roughness: 0.9, metalness: 0.1, envMapIntensity: 0.5 });
+    this.segMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, map: this.groundMaps.map,
+      normalMap: this.groundMaps.normalMap,
+      roughnessMap: this.groundMaps.roughnessMap,
+      roughness: 1.0, metalness: 0.0, envMapIntensity: 0.35,
+    });
+    this.segMat.normalScale.set(0.8, 0.8);
     this.segments = [];
     for (let i = 0; i < CFG.segCount; i++) {
       const m = new THREE.Mesh(this.segGeo, this.segMat.clone());
@@ -251,8 +264,8 @@ export class World {
           // extra high-poly foliage: noise-displaced icosphere blobs
           // clustered on the GLB canopy (canopy centres in glTF space)
           const leafMats = [
-            new THREE.MeshLambertMaterial({ color: 0x4da344 }),
-            new THREE.MeshLambertMaterial({ color: 0x67bd52 }),
+            new THREE.MeshStandardMaterial({ color: 0x4da344, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 }),
+            new THREE.MeshStandardMaterial({ color: 0x67bd52, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 }),
           ];
           const blobs = [
             [0, 0.95, 0, 0.34], [-0.30, 1.18, 0.14, 0.26],
@@ -281,12 +294,12 @@ export class World {
           // (0, 2.74, -0.42); bulb sits just under it)
           const bulb = new THREE.Mesh(
             new THREE.SphereGeometry(0.085, 20, 14),
-            new THREE.MeshLambertMaterial({ color: 0xffd9a0, emissive: 0x8a5f1e }));
+            new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0x8a5f1e, roughness: 0.4, metalness: 0.0, envMapIntensity: 0.6 }));
           bulb.position.set(0, 2.66, -0.42);
           p.add(bulb);
           const base = new THREE.Mesh(
             new THREE.CylinderGeometry(0.09, 0.13, 0.3, 20),
-            new THREE.MeshLambertMaterial({ color: 0x8f959c }));
+            new THREE.MeshStandardMaterial({ color: 0x8f959c, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.0 }));
           base.position.y = 0.15;
           base.castShadow = true;
           p.add(base);

@@ -89,3 +89,19 @@ python3 tools/serve.py          # http://localhost:8734/
 # অথবা
 python3 -m http.server 8734
 ```
+
+## Blender alternative for model regeneration
+
+Blender (`bpy`) needs system GL/X libraries that are often missing in
+CI/sandboxes. `tools/gen_models_trimesh.py` (pure Python: `trimesh`,
+`shapely`, `Pillow`, `mapbox-earcut`) regenerates the static prop GLBs
+at high-poly density with PBR materials:
+
+```
+pip install --break-system-packages trimesh pillow shapely mapbox-earcut
+python3 tools/gen_models_trimesh.py
+```
+
+It writes tree/lamp/fence/barrier/lowbar/coin/key/power_* into
+`assets/`. The articulated character/guard/dog rigs are intentionally
+not regenerated (their joint hierarchies must stay intact).

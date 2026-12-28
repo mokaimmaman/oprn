@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Generate all OpenSurfers low-poly assets with Blender's Python API (bpy).
+"""Generate all OpenSurfers assets with Blender's Python API (bpy).
+
+Note: where Blender cannot run (missing GL/X libs in
+CI/sandboxes), use tools/gen_models_trimesh.py instead — pure-
+Python `trimesh` regenerates the static PBR props (tree, lamp,
+fence, barrier, lowbar, coin, key, power_*) at high-poly density;
+the articulated character/guard/dog rigs stay Blender GLBs.
+
 
 Run with:  python3 tools/gen_models.py   (requires `pip install bpy`)
 

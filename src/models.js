@@ -11,17 +11,21 @@ import { CFG } from './config.js';
 function buildCarTemplate() {
   const root = new THREE.Group();
   root.name = 'car_root';
-  const body = new THREE.MeshLambertMaterial({ color: 0xd93a2b });
+  // PBR car paint: metallic base + clearcoat lacquer over it
+  const body = new THREE.MeshPhysicalMaterial({
+    color: 0xd93a2b, metalness: 0.65, roughness: 0.34,
+    clearcoat: 1.0, clearcoatRoughness: 0.14, envMapIntensity: 1.15,
+  });
   body.name = 'carBody';
-  const trim = new THREE.MeshLambertMaterial({ color: 0x9aa2ab });
-  const glassM = new THREE.MeshLambertMaterial({ color: 0x1d2b36 });
-  const tyreM = new THREE.MeshLambertMaterial({ color: 0x151619 });
-  const hubM = new THREE.MeshLambertMaterial({ color: 0xc7ccd4 });
-  const darkM = new THREE.MeshLambertMaterial({ color: 0x24282e });
-  const headM = new THREE.MeshLambertMaterial({ color: 0xfff3b0, emissive: 0x6b5f1e });
-  const bulbM = new THREE.MeshLambertMaterial({ color: 0xfff8d8, emissive: 0x9a8a3a });
-  const tailM = new THREE.MeshLambertMaterial({ color: 0xd9251f, emissive: 0x5a0d06 });
-  const plateM = new THREE.MeshLambertMaterial({ color: 0xeef0ee, emissive: 0x222222 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x9aa2ab, metalness: 0.95, roughness: 0.28, envMapIntensity: 1.2 });
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x1d2b36, metalness: 0.9, roughness: 0.07, envMapIntensity: 1.5 });
+  const tyreM = new THREE.MeshStandardMaterial({ color: 0x151619, metalness: 0.0, roughness: 0.96, envMapIntensity: 0.25 });
+  const hubM = new THREE.MeshStandardMaterial({ color: 0xc7ccd4, metalness: 1.0, roughness: 0.25, envMapIntensity: 1.3 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x24282e, metalness: 0.4, roughness: 0.6, envMapIntensity: 0.6 });
+  const headM = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0x6b5f1e, metalness: 0.1, roughness: 0.3, envMapIntensity: 0.8 });
+  const bulbM = new THREE.MeshStandardMaterial({ color: 0xfff8d8, emissive: 0x9a8a3a, metalness: 0.1, roughness: 0.25, envMapIntensity: 0.8 });
+  const tailM = new THREE.MeshStandardMaterial({ color: 0xd9251f, emissive: 0x5a0d06, metalness: 0.2, roughness: 0.35, envMapIntensity: 0.8 });
+  const plateM = new THREE.MeshStandardMaterial({ color: 0xeef0ee, emissive: 0x222222, metalness: 0.1, roughness: 0.4, envMapIntensity: 0.6 });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -134,6 +138,45 @@ function buildCarTemplate() {
   return root;
 }
 
+// Tune loaded GLB materials to PBR parameters by name class (metals
+// shiny, cloth/skin/leaf rough, glass reflective). Converts anything
+// non-Standard on the fly while preserving colour/map/emissive.
+function tunePBRMaterials(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    const tuned = list.map((m) => {
+      let std = m;
+      if (!m.isMeshStandardMaterial) {
+        std = new THREE.MeshStandardMaterial({
+          color: m.color ? m.color.getHex() : 0xffffff,
+          map: m.map || null,
+          emissive: m.emissive ? m.emissive.getHex() : 0x000000,
+          emissiveIntensity: m.emissiveIntensity !== undefined ? m.emissiveIntensity : 1,
+          roughness: 0.85, metalness: 0.0,
+        });
+        std.name = m.name || '';
+      }
+      const n = (std.name || '').toLowerCase();
+      if (/gold|steel|metal|chrome|silver/.test(n)) {
+        std.metalness = 0.95; std.roughness = 0.3; std.envMapIntensity = 1.15;
+      } else if (/win|glass/.test(n)) {
+        std.metalness = 0.85; std.roughness = 0.12; std.envMapIntensity = 1.4;
+      } else if (/lampwarm|bulb|neon/.test(n)) {
+        std.roughness = 0.4; std.envMapIntensity = 0.8;
+      } else if (/skin/.test(n)) {
+        std.metalness = 0.0; std.roughness = 0.55; std.envMapIntensity = 0.4;
+      } else if (/leaf|wood|jeans|hoodie|denim|cloth|guard|dog|cap|shoe/.test(n)) {
+        std.metalness = 0.0; std.roughness = 0.88; std.envMapIntensity = 0.35;
+      } else {
+        std.metalness = 0.0; std.roughness = 0.8; std.envMapIntensity = 0.45;
+      }
+      return std;
+    });
+    o.material = Array.isArray(o.material) ? tuned : tuned[0];
+  });
+}
+
 // GLB templates loaded once at boot. Runtime clones share geometry+material
 // references, so spawning entities never allocates GPU resources.
 export class Models {
@@ -154,6 +197,7 @@ export class Models {
     await Promise.all(names.map((name) => new Promise((resolve, reject) => {
       loader.load(`assets/${name}.glb`, (gltf) => {
         const root = gltf.scene;
+        tunePBRMaterials(root);
         root.updateMatrixWorld(true);
         this.templates[name] = root;
         done++;
@@ -166,7 +210,10 @@ export class Models {
     this.templates['car'] = buildCarTemplate();
     // pre-built material variants for car bodies (shared, tiny program count)
     for (const c of CFG.carColors) {
-      const m = new THREE.MeshLambertMaterial({ color: c });
+      const m = new THREE.MeshPhysicalMaterial({
+        color: c, metalness: 0.65, roughness: 0.34,
+        clearcoat: 1.0, clearcoatRoughness: 0.14, envMapIntensity: 1.15,
+      });
       m.name = 'carBody';
       this.carBodyMats.push(m);
     }

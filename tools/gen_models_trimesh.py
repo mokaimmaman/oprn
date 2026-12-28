@@ -90,10 +90,19 @@ def sphere(r, loc, material, scale=(1, 1, 1), subdiv=3):
     return m
 
 
+def _cyl_uv(m, height):
+    # cylindrical wrapper UVs from local (pre-transform) coordinates
+    v = m.vertices
+    u = np.arctan2(v[:, 1], v[:, 0]) / (2 * np.pi) + 0.5
+    vv = (v[:, 2] + height / 2) / height
+    return np.column_stack([u, vv])
+
+
 def cyl(r, depth, loc, material, rot=(0, 0, 0), sections=48):
     m = trimesh.creation.cylinder(radius=r, height=depth, sections=sections)
+    uv = _cyl_uv(m, depth)
     m.apply_transform(xf(loc, rot))
-    m.visual = trimesh.visual.TextureVisuals(uv=None, material=material)
+    m.visual = trimesh.visual.TextureVisuals(uv=uv, material=material)
     return m
 
 
@@ -110,9 +119,10 @@ def branch(p0, p1, r, material, sections=14):
     p0 = np.array(p0, float); p1 = np.array(p1, float)
     d = p1 - p0
     m = trimesh.creation.cylinder(radius=r, height=float(np.linalg.norm(d)), sections=sections)
+    uv = _cyl_uv(m, float(np.linalg.norm(d)))
     m.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], d / np.linalg.norm(d)))
     m.apply_transform(xf(loc=tuple((p0 + p1) / 2)))
-    m.visual = trimesh.visual.TextureVisuals(uv=None, material=material)
+    m.visual = trimesh.visual.TextureVisuals(uv=uv, material=material)
     return m
 
 
@@ -127,8 +137,10 @@ def foliage(r, loc, material, seed=0):
            + 0.11 * np.sin(6.0 * n[:, 2] - s * 1.3)
            + 0.08 * np.sin(9.0 * (n[:, 0] + n[:, 1]) + s))
     m.vertices = v * d[:, None]
+    u = (0.5 + np.arctan2(n[:, 2], n[:, 0]) / (2 * np.pi) + seed * 0.17) % 1.0
+    vv = np.arccos(np.clip(n[:, 1], -1, 1)) / np.pi
     m.apply_transform(xf(loc))
-    m.visual = trimesh.visual.TextureVisuals(uv=None, material=material)
+    m.visual = trimesh.visual.TextureVisuals(uv=np.column_stack([u, vv]), material=material)
     return m
 
 

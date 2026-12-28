@@ -56,6 +56,12 @@ for the full design document and research summary.
   velocity-shaped air pose and a landing squash.
 - Game-over RUN AGAIN button works on touch (overlay taps no longer
   blocked), Space also restarts after game over
+- **Real photo PBR textures** (CC0, from GitHub): ambientCG asphalt
+  road, concrete sidewalk/facades, bark trunks, leaf-litter canopy
+  and brushed-metal car-paint roughness — sourced from the
+  zuujis-cc0 GitHub mirror, credited in `assets/textures/CREDITS.md`.
+  They patch in lazily; procedural canvas textures remain the
+  fallback everywhere.
 - **PBR materials everywhere**: metallic/roughness shading with a
   procedural image-based environment (gradient sky + sun), ACES tone
   mapping and soft shadows. Clearcoat car paint, polished glass/chrome,

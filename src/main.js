@@ -62,6 +62,24 @@ async function boot() {
   guard = models.instantiate('guard');
   guard.visible = false;
   scene.add(guard);
+  // flashlight in the guard's right hand (follows the arm joint)
+  const guardArmR = models.joint(guard, 'arm_r');
+  if (guardArmR) {
+    const fl = new THREE.Group();
+    const flBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.045, 0.17, 16),
+      new THREE.MeshLambertMaterial({ color: 0x3a3f46 }));
+    flBody.rotation.x = Math.PI / 2;
+    fl.add(flBody);
+    const lens = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.038, 0.038, 0.02, 16),
+      new THREE.MeshLambertMaterial({ color: 0xfff2c0, emissive: 0x8a7a30 }));
+    lens.rotation.x = Math.PI / 2;
+    lens.position.z = 0.09;
+    fl.add(lens);
+    fl.position.set(0, -0.38, 0.10);
+    guardArmR.add(fl);
+  }
   dog = models.instantiate('dog');
   dog.visible = false;
   scene.add(dog);

@@ -74,7 +74,7 @@ def _finish(obj, name, material, smooth=False, bevel=0.0):
     if bevel > 0:
         mod = obj.modifiers.new("bev", "BEVEL")
         mod.width = bevel
-        mod.segments = 2
+        mod.segments = 4
         mod.limit_method = "ANGLE"
     return obj
 
@@ -85,7 +85,7 @@ def box(name, size, loc, material, rot=(0, 0, 0), bevel=0.02, smooth=False):
     bpy.ops.object.transform_apply(scale=True)
     return _finish(obj, name, material, smooth, bevel)
 
-def sphere(name, r, loc, material, scale=(1, 1, 1), rot=(0, 0, 0), seg=14):
+def sphere(name, r, loc, material, scale=(1, 1, 1), rot=(0, 0, 0), seg=28):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=r, segments=seg, ring_count=max(6, seg // 2),
                                          location=loc, rotation=rot)
     obj = bpy.context.active_object
@@ -93,7 +93,7 @@ def sphere(name, r, loc, material, scale=(1, 1, 1), rot=(0, 0, 0), seg=14):
     bpy.ops.object.transform_apply(scale=True)
     return _finish(obj, name, material, smooth=True)
 
-def cyl(name, r, depth, loc, material, rot=(0, 0, 0), seg=12, scale=None):
+def cyl(name, r, depth, loc, material, rot=(0, 0, 0), seg=24, scale=None):
     bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=depth, vertices=seg,
                                         location=loc, rotation=rot)
     obj = bpy.context.active_object
@@ -102,12 +102,12 @@ def cyl(name, r, depth, loc, material, rot=(0, 0, 0), seg=12, scale=None):
         bpy.ops.object.transform_apply(scale=True)
     return _finish(obj, name, material, smooth=True)
 
-def cone(name, r, depth, loc, material, rot=(0, 0, 0), seg=10):
+def cone(name, r, depth, loc, material, rot=(0, 0, 0), seg=20):
     bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=0, depth=depth, vertices=seg,
                                     location=loc, rotation=rot)
     return _finish(bpy.context.active_object, name, material, smooth=True)
 
-def torus(name, R, r, loc, material, rot=(0, 0, 0), seg=16, rseg=8):
+def torus(name, R, r, loc, material, rot=(0, 0, 0), seg=32, rseg=16):
     bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r,
                                      major_segments=seg, minor_segments=rseg,
                                      location=loc, rotation=rot)
@@ -227,6 +227,7 @@ def build_character():
             box("thigh", (0.16, 0.18, 0.42), (x, 0, 0.59), P["jeans"], bevel=0.03),
             box("shin", (0.14, 0.16, 0.34), (x, 0, 0.24), P["jeans"], bevel=0.03),
             box("shoe", (0.17, 0.32, 0.12), (x, 0.05, 0.04), P["shoe"], bevel=0.03),
+            box("shoeSole", (0.19, 0.34, 0.05), (x, 0.05, 0.005), P["dark"], bevel=0.01),
             box("shoeStripe", (0.175, 0.12, 0.05), (x, 0.06, 0.08), P["shoeAccent"], bevel=0.01),
         ], leg)
         parent(leg, root, keep_world=True)
@@ -236,6 +237,8 @@ def build_character():
         box("chest", (0.40, 0.26, 0.50), (0, 0, 1.08), P["hoodie"], bevel=0.05),
         box("vest", (0.44, 0.30, 0.38), (0, 0, 1.04), P["denim"], bevel=0.04),
         box("belt", (0.41, 0.27, 0.07), (0, 0, 0.82), P["dark"], bevel=0.02),
+        box("backpack", (0.34, 0.15, 0.44), (0, -0.21, 1.06), P["capRed"], bevel=0.04),
+        box("packFlap", (0.36, 0.16, 0.16), (0, -0.22, 1.24), P["boardRed"], bevel=0.03),
         sphere("hood", 0.17, (0, -0.15, 1.30), P["hoodie"], scale=(1, 0.8, 0.9)),
     ], torso)
     parent(torso, root, keep_world=True)
@@ -292,7 +295,7 @@ def build_guard():
         sphere("eye_l", 0.02, (0.07, 0.16, 1.18), P["dark"]),
         sphere("eye_r", 0.02, (-0.07, 0.16, 1.18), P["dark"]),
         box("mustache", (0.16, 0.06, 0.05), (0, 0.16, 1.10), P["dark"], bevel=0.01),
-        cyl("capTop", 0.19, 0.10, (0, 0, 1.28), P["guardGreen"], seg=12),
+        cyl("capTop", 0.19, 0.10, (0, 0, 1.28), P["guardGreen"], seg=28),
         box("capBrim", (0.24, 0.18, 0.03), (0, 0.16, 1.24), P["dark"], bevel=0.01),
         box("badge", (0.05, 0.02, 0.05), (0, 0.185, 1.29), P["gold"], bevel=0),
     ], head)
@@ -371,7 +374,7 @@ def build_lowbar():
 
 def build_coin():
     root = empty("coin_root")
-    cyl("disc", 0.30, 0.06, (0, 0, 0), P["gold"], rot=(math.pi / 2, 0, 0), seg=16)
+    cyl("disc", 0.30, 0.06, (0, 0, 0), P["gold"], rot=(math.pi / 2, 0, 0), seg=36)
     torus("rim", 0.30, 0.035, (0, 0, 0), P["goldDark"], rot=(math.pi / 2, 0, 0))
     star_prism("starF", 0.19, 0.085, 0.09, (0, 0, 0), P["goldDark"], plane="XZ")
     for o in list(bpy.data.objects):
@@ -469,9 +472,11 @@ def build_key():
 
 def build_tree():
     root = empty("tree_root")
-    cyl("trunk", 0.10, 0.6, (0, 0, 0.3), P["wood"], seg=8)
+    cyl("trunk", 0.10, 0.6, (0, 0, 0.3), P["wood"], seg=18)
     sphere("leafA", 0.5, (0, 0, 0.95), P["leaf1"], scale=(1, 1, 1.1))
     sphere("leafB", 0.32, (0.22, 0.1, 1.3), P["leaf2"])
+    sphere("leafC", 0.36, (-0.24, -0.08, 1.22), P["leaf2"])
+    sphere("leafD", 0.28, (0.05, 0.18, 1.52), P["leaf1"])
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o.parent is None:
             o.parent = root
@@ -508,9 +513,11 @@ def build_building_b():
 
 def build_lamp():
     root = empty("lamp_root")
-    cyl("pole", 0.05, 2.8, (0, 0, 1.4), P["steel"], seg=8)
+    cyl("pole", 0.05, 2.8, (0, 0, 1.4), P["steel"], seg=16)
     box("arm", (0.06, 0.5, 0.06), (0, 0.22, 2.78), P["steel"], bevel=0.01)
     box("head", (0.14, 0.30, 0.10), (0, 0.42, 2.74), P["lampWarm"], bevel=0.02)
+    sphere("bulb", 0.075, (0, 0.42, 2.66), P["lampWarm"])
+    cyl("base", 0.11, 0.28, (0, 0, 0.14), P["steel"], seg=20)
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o.parent is None:
             o.parent = root

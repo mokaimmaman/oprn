@@ -101,31 +101,63 @@ function buildSegmentGeometry() {
 
 // ---------------------------------------------------------------------------
 
-// Procedurally generated building: varied footprint/height per seed,
-// facade texture with lit/unlit windows, flat roof + optional rooftop
-// plant box. Footprint depth (local z) <= 4.2m so it stays on its plot.
+// Procedurally generated high-poly building: varied footprint/height per
+// seed, facade texture with lit/unlit windows, setback upper tier on tall
+// towers, parapet slab, balcony slabs + entrance on the road-facing
+// facade (local +z faces the road after scatter rotation), rooftop plant.
+// Footprint depth (local z) <= 4.2m so it stays on its plot.
 function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
   const rand = seededRng(seedVal);
-  const h = 4.2 + rand() * 6.8;            // 4.2..11 m tall
-  const wAlong = 3.2 + rand() * 1.6;       // local x (along road)
-  const dAcross = 3.0 + rand() * 1.2;      // local z (toward road)
+  const H = 4.2 + rand() * 6.8;             // total height 4.2..11 m
+  const wAlong = 3.2 + rand() * 1.6;        // local x (along road)
+  const dAcross = 3.0 + rand() * 1.2;       // local z (toward road)
   const tex = facadeTexs[(rand() * facadeTexs.length) | 0];
   const tint = new THREE.Color().setHSL(
     rand() < 0.5 ? 0.06 + rand() * 0.05 : 0.52 + rand() * 0.08,
     0.08 + rand() * 0.14,
     0.74 + rand() * 0.18);
   const facadeMat = new THREE.MeshLambertMaterial({ map: tex, color: tint });
-  const mats = [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat];
+  const trimMat = new THREE.MeshLambertMaterial({ color: 0xb9bec6 });
+  const doorMat = new THREE.MeshLambertMaterial({ color: 0x33404c });
+  const wallMats = [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat];
   const g = new THREE.Group();
-  const main = new THREE.Mesh(new THREE.BoxGeometry(wAlong, h, dAcross), mats);
-  main.position.y = h / 2;
+  const addBox = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+
+  const setback = H > 6.2 && rand() < 0.72;
+  const lowerH = setback ? H * 0.62 : H;
+  const main = new THREE.Mesh(new THREE.BoxGeometry(wAlong, lowerH, dAcross), wallMats);
+  main.position.y = lowerH / 2;
   g.add(main);
+  let topW = wAlong, topD = dAcross;
+  if (setback) {
+    const tierH = H * 0.38;
+    const tier = new THREE.Mesh(
+      new THREE.BoxGeometry(wAlong * 0.68, tierH, dAcross * 0.68), wallMats);
+    tier.position.y = lowerH + tierH / 2;
+    g.add(tier);
+    topW = wAlong * 0.68;
+    topD = dAcross * 0.68;
+  }
+  // parapet slab capping the very top
+  addBox(topW + 0.16, 0.16, topD + 0.16, roofMat, 0, H + 0.08, 0);
+  // balcony slabs on the road-facing (+z) facade, lower section only
+  for (let by = 2.7; by < lowerH - 0.4; by += 2.7) {
+    addBox(wAlong * 0.82, 0.07, 0.24, trimMat, 0, by, dAcross / 2 + 0.12);
+  }
+  // entrance door + canopy
+  addBox(0.95, 2.1, 0.06, doorMat, 0, 1.05, dAcross / 2 + 0.03);
+  addBox(wAlong * 0.42, 0.08, 0.55, trimMat, 0, 2.32, dAcross / 2 + 0.26);
+  // rooftop plant block
   if (rand() < 0.55) {
-    const rw = wAlong * (0.3 + rand() * 0.25), rh = 0.5 + rand() * 0.7;
-    const rd = dAcross * (0.3 + rand() * 0.25);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(rw, rh, rd), roofMat);
-    top.position.set((rand() - 0.5) * wAlong * 0.4, h + rh / 2, (rand() - 0.5) * dAcross * 0.4);
-    g.add(top);
+    const rw = topW * (0.35 + rand() * 0.25), rh = 0.5 + rand() * 0.7;
+    const rd = topD * (0.35 + rand() * 0.25);
+    addBox(rw, rh, rd, roofMat,
+      (rand() - 0.5) * topW * 0.3, H + rh / 2, (rand() - 0.5) * topD * 0.3);
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
@@ -214,6 +246,50 @@ export class World {
               o.material.color.offsetHSL((tr() - 0.5) * 0.04, 0, (tr() - 0.5) * 0.09);
             }
           });
+        }
+        if (name === 'tree') {
+          // extra high-poly foliage: noise-displaced icosphere blobs
+          // clustered on the GLB canopy (canopy centres in glTF space)
+          const leafMats = [
+            new THREE.MeshLambertMaterial({ color: 0x4da344 }),
+            new THREE.MeshLambertMaterial({ color: 0x67bd52 }),
+          ];
+          const blobs = [
+            [0, 0.95, 0, 0.34], [-0.30, 1.18, 0.14, 0.26],
+            [0.30, 1.24, -0.12, 0.24], [0.02, 1.52, 0.05, 0.22],
+          ];
+          blobs.forEach(([bx, by, bz, br], bi) => {
+            const geo = new THREE.IcosahedronGeometry(br, 2);
+            const pos = geo.attributes.position;
+            const v = new THREE.Vector3();
+            const seedOff = this.props.length * 3.7 + bi * 11.1;
+            for (let vi = 0; vi < pos.count; vi++) {
+              v.fromBufferAttribute(pos, vi);
+              const d = 1 + (this.noise.unit(v.x * 9 + seedOff, v.y * 9 - v.z * 7) - 0.5) * 0.38;
+              v.multiplyScalar(d);
+              pos.setXYZ(vi, v.x, v.y, v.z);
+            }
+            geo.computeVertexNormals();
+            const m = new THREE.Mesh(geo, leafMats[bi % 2]);
+            m.position.set(bx, by, bz);
+            m.castShadow = true;
+            p.add(m);
+          });
+        }
+        if (name === 'lamp') {
+          // glowing bulb sphere in the head + flared base (glTF head at
+          // (0, 2.74, -0.42); bulb sits just under it)
+          const bulb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.085, 20, 14),
+            new THREE.MeshLambertMaterial({ color: 0xffd9a0, emissive: 0x8a5f1e }));
+          bulb.position.set(0, 2.66, -0.42);
+          p.add(bulb);
+          const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.13, 0.3, 20),
+            new THREE.MeshLambertMaterial({ color: 0x8f959c }));
+          base.position.y = 0.15;
+          base.castShadow = true;
+          p.add(base);
         }
         p.userData.propType = name;
         p.visible = false;

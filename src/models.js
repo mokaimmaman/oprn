@@ -65,8 +65,7 @@ export class Models {
     const names = [
       'character', 'guard', 'dog', 'barrier', 'lowbar',
       'coin', 'power_magnet', 'power_sneakers',
-      'power_x2', 'key', 'tree', 'building_a',
-      'building_b', 'lamp', 'fence',
+      'power_x2', 'key', 'tree', 'lamp', 'fence',
     ];
     let done = 0;
     await Promise.all(names.map((name) => new Promise((resolve, reject) => {

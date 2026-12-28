@@ -52,6 +52,10 @@ export class Player {
     this.onGround = true;
     this.rollT = 0;
     this.rollBufferT = 0;
+    this.jumpBufferT = 0;
+    this.jumpCut = false;
+    this.squashT = 0;
+    this.prevX = 0;
     this.runPhase = 0;
     this.lean = 0;
 
@@ -68,6 +72,7 @@ export class Player {
 
     this.root.position.set(0, GROUND_Y, 0);
     this.root.rotation.set(0, 0, 0);
+    this.root.scale.set(1, 1, 1);
     this.root.visible = true;
   }
 
@@ -83,12 +88,27 @@ export class Player {
       this.onGround = false;
       this.rollT = 0;
       this.rollBufferT = 0;
+      this.jumpBufferT = 0;
+      this.jumpCut = false;
       return 'jump';
     }
+    // Airborne: buffer the jump so it fires the instant feet touch down
+    // (pressing ↑ a hair early still hops — no swallowed inputs).
+    this.jumpBufferT = CFG.jumpBufferTime;
+    this.rollBufferT = 0;
     return null;
   }
 
+  // Variable jump height: releasing jump while rising cuts the ascent.
+  releaseJump() {
+    if (!this.onGround && !this.jumpCut && this.vy > 0) {
+      this.vy *= CFG.jumpCutMul;
+      this.jumpCut = true;
+    }
+  }
+
   roll() {
+    this.jumpBufferT = 0; // ↓ intent overrides any buffered jump
     if (this.onGround) {
       this.rollT = CFG.rollTime;
       return 'roll';
@@ -107,20 +127,29 @@ export class Player {
     if (this.sneakersT > 0) this.sneakersT -= dt;
     if (this.x2T > 0) this.x2T -= dt;
     if (this.rollBufferT > 0) this.rollBufferT -= dt;
+    if (this.jumpBufferT > 0) this.jumpBufferT -= dt;
 
     // lateral
     const tx = CFG.laneX[this.lane];
     this.x += (tx - this.x) * Math.min(1, dt * CFG.laneSnap);
-    // vertical
+    // vertical (stronger gravity once falling -> snappy descent)
     if (!this.onGround) {
-      this.vy += CFG.gravity * dt;
+      const g = CFG.gravity * (this.vy < 0 ? CFG.fallGravityMul : 1);
+      this.vy += g * dt;
       this.y += this.vy * dt;
       if (this.y <= GROUND_Y) {
         this.y = GROUND_Y;
         this.vy = 0;
         this.onGround = true;
+        this.squashT = CFG.landSquashTime;
+        // buffered ↑ pressed in the air -> jump again on touchdown
+        if (this.jumpBufferT > 0) {
+          this.jumpBufferT = 0;
+          this.vy = this.sneakersT > 0 ? CFG.jumpVelSneakers : CFG.jumpVel;
+          this.onGround = false;
+          this.jumpCut = false;
         // buffered ↓ pressed in the air -> slide immediately on landing
-        if (this.rollBufferT > 0) {
+        } else if (this.rollBufferT > 0) {
           this.rollT = CFG.rollTime;
           this.rollBufferT = 0;
         }
@@ -132,6 +161,13 @@ export class Player {
     // ---- procedural animation ----
     const j = this.j;
     let slideDip = 0;
+    // landing squash: 0 at rest, peaks mid-squash
+    let squashSin = 0;
+    if (this.squashT > 0) {
+      this.squashT -= dt;
+      const p = 1 - Math.max(0, this.squashT) / CFG.landSquashTime;
+      squashSin = Math.sin(Math.max(0, Math.min(1, p)) * Math.PI);
+    }
 
     if (this.onGround && !this.rolling) {
       this.runPhase += dt * (4.5 + speed * 0.55);
@@ -143,8 +179,8 @@ export class Player {
       j.armR.rotation.x = s * 0.85;
       j.armL.rotation.z = 0.12;
       j.armR.rotation.z = -0.12;
-      j.torso.rotation.x = 0.14;
-      j.torso.position.y = 0.80 + Math.abs(c) * 0.05;
+      j.torso.rotation.x = 0.14 + squashSin * 0.18;
+      j.torso.position.y = 0.80 + Math.abs(c) * 0.05 - squashSin * 0.07;
       j.head.rotation.x = -0.1;
     } else if (this.rolling) {
       // Proper slide (not a somersault): recline back, legs straight out
@@ -165,25 +201,34 @@ export class Player {
       j.armR.rotation.z = -0.35 * b;
       j.head.rotation.x = -0.35 * b;
     } else {
-      // airborne
-      j.legL.rotation.x = -0.55;
-      j.legR.rotation.x = 0.35;
-      j.armL.rotation.x = -0.6;
-      j.armR.rotation.x = -0.6;
+      // airborne pose shaped by vertical velocity: legs tuck while
+      // rising, stretch out preparing for landing while falling
+      const air = Math.max(-1, Math.min(1, this.vy / 10));
+      j.legL.rotation.x = -0.55 - air * 0.35;
+      j.legR.rotation.x = 0.35 - air * 0.3;
+      j.armL.rotation.x = -0.6 + air * 0.4;
+      j.armR.rotation.x = -0.6 + air * 0.4;
       j.armL.rotation.z = 0.12;
       j.armR.rotation.z = -0.12;
-      j.torso.rotation.x = 0.2;
+      j.torso.rotation.x = 0.2 - air * 0.14;
       j.torso.position.y = 0.80;
       j.head.rotation.x = -0.1;
     }
 
-    // lean into lane changes
-    const tx2 = CFG.laneX[this.lane];
-    this.lean += ((tx2 - this.x) * 0.22 - this.lean) * Math.min(1, dt * 10);
+    // lean into lane changes, driven by actual lateral velocity
+    const vx = dt > 0 ? (this.x - this.prevX) / dt : 0;
+    this.prevX = this.x;
+    const leanTarget = Math.max(-0.38, Math.min(0.38, vx * 0.02));
+    this.lean += (leanTarget - this.lean) * Math.min(1, dt * 10);
     this.root.rotation.z = -this.lean;
     this.root.rotation.y = this.lean * 0.6;
 
     this.root.position.x = this.x;
     this.root.position.y = this.y - slideDip;
+    if (squashSin > 0) {
+      this.root.scale.set(1 + 0.07 * squashSin, 1 - 0.13 * squashSin, 1 + 0.07 * squashSin);
+    } else {
+      this.root.scale.set(1, 1, 1);
+    }
   }
 }

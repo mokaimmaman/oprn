@@ -185,12 +185,13 @@ export function makeEnvironmentTexture() {
   const W = 1024, H = 512;
   const [canvas, ctx] = makeCanvas(W, H);
   const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0.0, '#4f9fd8');
-  grad.addColorStop(0.42, '#8fc7ec');
-  grad.addColorStop(0.52, '#d9eef9');
-  grad.addColorStop(0.56, '#e8dcc0');
-  grad.addColorStop(0.62, '#b3a37e');
-  grad.addColorStop(1.0, '#6f6249');
+  grad.addColorStop(0.0, '#63aede');
+  grad.addColorStop(0.40, '#9fd0ee');
+  grad.addColorStop(0.50, '#e9f2e4');
+  grad.addColorStop(0.55, '#f2e3ba');
+  grad.addColorStop(0.61, '#e0cda0');
+  grad.addColorStop(0.68, '#c2ab80');
+  grad.addColorStop(1.0, '#8a744e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 

@@ -11,6 +11,7 @@ export class Input {
   init(handlers) {
     this.h = handlers;
     addEventListener('keydown', onKey);
+    addEventListener('keyup', onKeyUp);
     addEventListener('touchstart', onTouchStart, { passive: false });
     addEventListener('touchmove', onTouchMove, { passive: false });
     addEventListener('touchend', onTouchEnd, { passive: false });
@@ -40,6 +41,12 @@ function onKey(e) {
     case 'F3': h.debug(); e.preventDefault(); break;
     case 'KeyM': h.mute(); break;
   }
+}
+
+function onKeyUp(e) {
+  const h = Input.inst && Input.inst.h;
+  if (!h || !h.jumpRelease) return;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') h.jumpRelease();
 }
 
 function onTouchStart(e) {

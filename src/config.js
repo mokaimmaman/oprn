@@ -16,10 +16,14 @@ export const CFG = {
 
   // player physics
   gravity: -32,
+  fallGravityMul: 1.4,   // gravity while falling (snappier descent, floaty rise)
   jumpVel: 11,
-  jumpVelSneakers: 16,
+  jumpVelSneakers: 15,
+  jumpCutMul: 0.5,       // release jump early -> upward velocity halved
+  jumpBufferTime: 0.14,  // press jump just before landing -> jumps on touchdown
+  landSquashTime: 0.14,  // landing squash animation duration
   rollTime: 0.6,
-  laneSnap: 10,          // lane lerp rate
+  laneSnap: 12,          // lane lerp rate
   playerHeight: 1.5,
   playerHalfW: 0.35,
 
@@ -27,8 +31,8 @@ export const CFG = {
   camY: 4.4, camZ: 7.4, camLookY: 1.7, camLookZ: -8,
   fovBase: 58, fovMax: 68,
 
-  fog: { color: 0x9ad7f0, near: 70, far: 165 },
-  sky: 0x8fd3f4,
+  fog: { color: 0xa9dcee, near: 70, far: 165 },
+  sky: 0x96d5f2,
 
   // scoring
   multPerTier: 250,      // metres per multiplier tier

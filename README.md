@@ -41,7 +41,19 @@ for the full design document and research summary.
   roadside layout and ground tinting; canvas-generated ground-grain,
   building facades (lit/unlit windows) and clouds; buildings are
   generated per-seed with varied footprints/heights/rooftop blocks,
-  lamps/fences align like real street furniture, plus distant skyline
+  lamps/fences align like real street furniture
+- Warm daylight return: warm sun + hemisphere (long soft shadows),
+  warmer procedural sky env, Neutral tone mapping — the normal
+  pre-PBR colour temperature. Distant skyline "wall" boxes removed
+  (open horizon on both sides).
+- Coherent size system anchored to the 1.7 m runner: guard scaled to
+  1.76 m, trees rebuilt ~3.6 m (tapered trunk, branches, clustered
+  displaced canopy), lamp 3.35 m with in-model bulb, coin 0.54 m,
+  buildings 5-12.5 m. Magnet rebuilt as a true horseshoe (U-band +
+  steel pole tips) instead of a closed ring.
+- Movement feel: variable jump height (release jump early to cut),
+  jump buffering, stronger fall gravity, velocity-based lane lean,
+  velocity-shaped air pose and a landing squash.
 - Game-over RUN AGAIN button works on touch (overlay taps no longer
   blocked), Space also restarts after game over
 - **PBR materials everywhere**: metallic/roughness shading with a

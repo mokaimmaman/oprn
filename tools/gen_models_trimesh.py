@@ -105,6 +105,33 @@ def torus(R, r, loc, material, rot=(0, 0, 0), major=56, minor=20):
     return m
 
 
+def branch(p0, p1, r, material, sections=14):
+    """Cylinder spanning two points (authored Z-up space) — tree limbs."""
+    p0 = np.array(p0, float); p1 = np.array(p1, float)
+    d = p1 - p0
+    m = trimesh.creation.cylinder(radius=r, height=float(np.linalg.norm(d)), sections=sections)
+    m.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], d / np.linalg.norm(d)))
+    m.apply_transform(xf(loc=tuple((p0 + p1) / 2)))
+    m.visual = trimesh.visual.TextureVisuals(uv=None, material=material)
+    return m
+
+
+def foliage(r, loc, material, seed=0):
+    """Noise-displaced icosphere — one organic canopy cluster."""
+    m = trimesh.creation.icosphere(subdivisions=2, radius=r)
+    v = m.vertices
+    n = v / np.linalg.norm(v, axis=1, keepdims=True)
+    s = seed * 1.37
+    d = (1 + 0.16 * np.sin(4.0 * n[:, 0] + s)
+           + 0.13 * np.sin(5.0 * n[:, 1] + s * 2.1)
+           + 0.11 * np.sin(6.0 * n[:, 2] - s * 1.3)
+           + 0.08 * np.sin(9.0 * (n[:, 0] + n[:, 1]) + s))
+    m.vertices = v * d[:, None]
+    m.apply_transform(xf(loc))
+    m.visual = trimesh.visual.TextureVisuals(uv=None, material=material)
+    return m
+
+
 def star_xz(r_out, r_in, depth, loc, material):
     """5-point star prism in the XZ plane, thickness along Y (as Blender)."""
     pts = []
@@ -135,30 +162,47 @@ def export(name, parts):
 # ---------------------------------------------------------------- builders
 
 def build_tree():
-    return [
-        cyl(0.10, 0.6, (0, 0, 0.3), P["wood"], sections=24),
-        sphere(0.5, (0, 0, 0.95), P["leaf1"], scale=(1, 1, 1.1)),
-        sphere(0.32, (0.22, 0.1, 1.3), P["leaf2"]),
-        sphere(0.36, (-0.24, -0.08, 1.22), P["leaf2"]),
-        sphere(0.28, (0.05, 0.18, 1.52), P["leaf1"]),
+    # Tapered trunk in 3 stacked sections + branches reaching into six
+    # displaced-icosphere foliage clusters. Overall ~3.6 m tall, ~2.3 m
+    # canopy — about twice the 1.7 m human, taller than the 3.3 m lamp.
+    parts = [
+        cyl(0.14, 0.8, (0, 0, 0.40), P["wood"], sections=20),
+        cyl(0.10, 0.8, (0, 0, 1.15), P["wood"], sections=18),
+        cyl(0.07, 0.7, (0, 0, 1.80), P["wood"], sections=16),
     ]
+    tips = [(0.0, 0.0, 2.85), (0.55, 0.15, 2.45), (-0.55, -0.10, 2.40),
+            (0.10, 0.45, 2.35), (-0.30, -0.40, 2.25), (0.35, -0.35, 2.70)]
+    for tip in tips:
+        parts.append(branch((0, 0, 1.75), tip, 0.045, P["wood"]))
+    parts += [
+        foliage(0.72, tips[0], P["leaf1"], 1),
+        foliage(0.52, tips[1], P["leaf2"], 2),
+        foliage(0.52, tips[2], P["leaf2"], 3),
+        foliage(0.47, tips[3], P["leaf1"], 4),
+        foliage(0.45, tips[4], P["leaf1"], 5),
+        foliage(0.40, tips[5], P["leaf2"], 6),
+    ]
+    return parts
 
 
 def build_lamp():
+    # Foot disc + collar, pole to 3.3 m, arm reaching +y (→ road side
+    # after scatter rotation), steel head with emissive bulb beneath.
     return [
-        cyl(0.05, 2.8, (0, 0, 1.4), P["steel"], sections=32),
-        cyl(0.11, 0.28, (0, 0, 0.14), P["steel"], sections=32),
-        cyl(0.17, 0.06, (0, 0, 0.03), P["steel"], sections=32),
-        box((0.06, 0.5, 0.06), (0, 0.22, 2.78), P["steel"]),
-        box((0.14, 0.30, 0.10), (0, 0.42, 2.74), P["lampWarm"]),
-        sphere(0.075, (0, 0.42, 2.66), P["lampWarm"], subdiv=2),
+        cyl(0.17, 0.07, (0, 0, 0.035), P["steel"], sections=32),
+        cyl(0.11, 0.30, (0, 0, 0.20), P["steel"], sections=32),
+        cyl(0.05, 2.95, (0, 0, 1.82), P["steel"], sections=24),
+        box((0.06, 0.55, 0.06), (0, 0.24, 3.24), P["steel"]),
+        box((0.17, 0.36, 0.13), (0, 0.46, 3.20), P["steel"]),
+        sphere(0.070, (0, 0.46, 3.28), P["steel"], subdiv=2),
+        sphere(0.085, (0, 0.46, 3.10), P["lampWarm"], subdiv=2),
     ]
 
 
 def build_fence():
     parts = []
     for sx in (-1, 0, 1):
-        parts.append(box((0.08, 0.08, 1.0), (2.0 * sx, 0, 0.5), P["wood"]))
+        parts.append(box((0.08, 0.08, 1.05), (2.0 * sx, 0, 0.525), P["wood"]))
     for z in (0.45, 0.8):
         parts.append(box((4.0, 0.05, 0.14), (0, 0, z), P["wood"]))
     return parts
@@ -191,38 +235,54 @@ def build_lowbar():
 
 def build_coin():
     return [
-        cyl(0.30, 0.06, (0, 0, 0), P["gold"], rot=(math.pi / 2, 0, 0), sections=64),
-        torus(0.30, 0.035, (0, 0, 0), P["goldDark"], rot=(math.pi / 2, 0, 0), major=64, minor=20),
-        star_xz(0.19, 0.085, 0.09, (0, 0, 0), P["goldDark"]),
+        cyl(0.24, 0.055, (0, 0, 0), P["gold"], rot=(math.pi / 2, 0, 0), sections=56),
+        torus(0.24, 0.030, (0, 0, 0), P["goldDark"], rot=(math.pi / 2, 0, 0), major=56, minor=18),
+        star_xz(0.155, 0.070, 0.08, (0, 0, 0), P["goldDark"]),
     ]
 
 
 def build_key():
     return [
-        torus(0.10, 0.035, (0, 0.16, 0), P["keyGold"]),
-        cyl(0.03, 0.26, (0, -0.05, 0), P["keyGold"], sections=32),
-        box((0.10, 0.05, 0.04), (0.05, -0.16, 0), P["keyGold"]),
-        box((0.08, 0.05, 0.04), (0.04, -0.10, 0), P["keyGold"]),
+        torus(0.090, 0.032, (0, 0.14, 0), P["keyGold"], major=40, minor=16),
+        cyl(0.028, 0.24, (0, -0.04, 0), P["keyGold"], sections=28),
+        cyl(0.045, 0.05, (0, 0.05, 0), P["keyGold"], sections=20),
+        box((0.09, 0.045, 0.04), (0.045, -0.145, 0), P["keyGold"]),
+        box((0.07, 0.045, 0.04), (0.035, -0.085, 0), P["keyGold"]),
     ]
 
 
 def build_magnet():
+    # Horseshoe: a single extruded U-band polygon (outer arc, legs,
+    # inner arc) capped with bright steel pole tips.
+    R, r, leg, depth = 0.31, 0.17, 0.30, 0.18
+    pts = [(-R, -leg), (-R, 0.0)]
+    for k in range(1, 13):
+        a = math.pi * (1 - k / 12)
+        pts.append((R * math.cos(a), R * math.sin(a)))
+    pts += [(R, -leg), (r, -leg), (r, 0.0)]
+    for k in range(1, 13):
+        a = math.pi * k / 12
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    pts.append((-r, -leg))
+    band = trimesh.creation.extrude_polygon(Polygon(pts), height=depth)
+    band.apply_transform(xf(rot=(math.pi / 2, 0, 0)))
+    band.apply_transform(xf(loc=(0, depth / 2, 0)))
+    band.visual = trimesh.visual.TextureVisuals(uv=None, material=P["magnetRed"])
     return [
-        torus(0.26, 0.10, (0, 0, 0.10), P["magnetRed"], major=48, minor=20),
-        box((0.20, 0.20, 0.22), (0.26, 0, -0.16), P["magnetRed"]),
-        box((0.20, 0.20, 0.22), (-0.26, 0, -0.16), P["magnetRed"]),
-        box((0.20, 0.20, 0.10), (0.26, 0, -0.30), P["white"]),
-        box((0.20, 0.20, 0.10), (-0.26, 0, -0.30), P["white"]),
+        band,
+        box((0.16, 0.20, 0.13), (0.24, 0, -0.255), P["steel"]),
+        box((0.16, 0.20, 0.13), (-0.24, 0, -0.255), P["steel"]),
     ]
 
 
 def build_sneakers():
     return [
-        box((0.16, 0.40, 0.08), (0, 0, -0.10), P["white"]),
-        box((0.15, 0.26, 0.14), (0, -0.06, 0.0), P["jetBlue"]),
-        sphere(0.08, (0, 0.14, -0.06), P["white"], scale=(1, 1, 0.8), subdiv=2),
-        box((0.02, 0.16, 0.10), (0.10, -0.05, 0.10), P["gold"], rot=(0, 0, -0.4)),
-        box((0.02, 0.16, 0.10), (-0.10, -0.05, 0.10), P["gold"], rot=(0, 0, 0.4)),
+        box((0.15, 0.36, 0.07), (0, 0, -0.10), P["white"]),
+        box((0.14, 0.24, 0.13), (0, -0.05, 0.0), P["jetBlue"]),
+        box((0.14, 0.08, 0.13), (0, -0.135, 0.0), P["jetBlue"]),
+        sphere(0.075, (0, 0.125, -0.055), P["white"], scale=(1, 1, 0.75), subdiv=2),
+        box((0.02, 0.14, 0.09), (0.09, -0.04, 0.09), P["gold"], rot=(0, 0, -0.4)),
+        box((0.02, 0.14, 0.09), (-0.09, -0.04, 0.09), P["gold"], rot=(0, 0, 0.4)),
     ]
 
 

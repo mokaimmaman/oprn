@@ -9,6 +9,7 @@ import { Particles } from './particles.js';
 import { Input } from './input.js';
 import { AudioSys } from './audio.js';
 import { UI } from './ui.js';
+import { makeEnvironmentTexture } from './textures.js';
 
 const params = new URLSearchParams(location.search);
 const SOAK = params.has('soak');
@@ -44,6 +45,17 @@ async function boot() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   scene = new THREE.Scene();
+
+  // PBR image-based lighting: PMREM environment from a procedural
+  // equirect sky (gradient + sun + clouds), ACES filmic tone mapping
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = makeEnvironmentTexture();
+  scene.environment = pmrem.fromEquirectangular(envTex).texture;
+  envTex.dispose();
+  pmrem.dispose();
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   camera = new THREE.PerspectiveCamera(CFG.fovBase, innerWidth / innerHeight, 0.1, 320);
   camera.position.set(0, 2, -7);
 
@@ -68,12 +80,12 @@ async function boot() {
     const fl = new THREE.Group();
     const flBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.035, 0.045, 0.17, 16),
-      new THREE.MeshLambertMaterial({ color: 0x3a3f46 }));
+      new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: 0.7, roughness: 0.4, envMapIntensity: 0.8 }));
     flBody.rotation.x = Math.PI / 2;
     fl.add(flBody);
     const lens = new THREE.Mesh(
       new THREE.CylinderGeometry(0.038, 0.038, 0.02, 16),
-      new THREE.MeshLambertMaterial({ color: 0xfff2c0, emissive: 0x8a7a30 }));
+      new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0x8a7a30, metalness: 0.1, roughness: 0.3, envMapIntensity: 0.8 }));
     lens.rotation.x = Math.PI / 2;
     lens.position.z = 0.09;
     fl.add(lens);

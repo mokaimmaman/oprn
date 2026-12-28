@@ -46,62 +46,183 @@ export function makeGroundGrainTexture(seed = 991) {
   return toTexture(canvas, true);
 }
 
-// Building facade: plaster noise + a window grid with per-window
-// lit/dark/empty states from the seeded RNG. Grayscale-ish base so a
-// per-building material tint can colour each tower differently.
-export function makeFacadeTexture(seed = 7, cols = 5, rows = 8) {
+// Normal map from a grayscale height canvas (Sobel gradient -> RGB).
+export function makeNormalTextureFromHeight(heightCanvas, strength = 2, repeat = false) {
+  const w = heightCanvas.width, h = heightCanvas.height;
+  const src = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const [canvas, ctx] = makeCanvas(w, h);
+  const img = ctx.createImageData(w, h);
+  const lum = (x, y) => {
+    const xx = ((x % w) + w) % w, yy = ((y % h) + h) % h;
+    return src[(yy * w + xx) * 4] / 255;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * strength;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * strength;
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const i = (y * w + x) * 4;
+      img.data[i] = (-dx * inv * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (dy * inv * 0.5 + 0.5) * 255;
+      img.data[i + 2] = inv * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return toTexture(canvas, repeat);
+}
+
+// Building facade (colour + matching normal map): plaster noise + a
+// window grid with per-window lit/dark/empty states from the seeded RNG.
+// Windows are recessed in the height map so the normal map catches light.
+// Grayscale-ish base so a per-building tint can colour each tower.
+export function makeFacadeTextures(seed = 7, cols = 5, rows = 8) {
   const W = 256, H = 512;
   const [canvas, ctx] = makeCanvas(W, H);
+  const [hcanvas, hctx] = makeCanvas(W, H);
   const noise = new Noise2D(seed * 31 + 5);
   const rand = seededRng(seed * 7919 + 13);
 
-  // plaster base with large-scale mottling
   ctx.fillStyle = '#c9ccd1';
   ctx.fillRect(0, 0, W, H);
+  hctx.fillStyle = '#b4b4b4';
+  hctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 2600; i++) {
     const x = rand() * W, y = rand() * H;
     const n = noise.unit(x * 0.02, y * 0.02);
     ctx.fillStyle = n > 0.55 ? 'rgba(255,255,255,0.05)' : 'rgba(60,64,72,0.05)';
     ctx.fillRect(x, y, 2 + rand() * 5, 2 + rand() * 5);
+    const g = 150 + Math.floor(rand() * 70);
+    hctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.25)';
+    hctx.fillRect(x, y, 2 + rand() * 5, 2 + rand() * 5);
   }
 
   const mx = 14, my = 14;
   const cw = (W - mx * 2) / cols, ch = (H - my * 2) / rows;
   for (let r = 0; r < rows; r++) {
-    // floor shadow line
     ctx.fillStyle = 'rgba(40,44,52,0.35)';
     ctx.fillRect(mx, my + r * ch - 2, W - mx * 2, 2);
+    hctx.fillStyle = '#6a6a6a';
+    hctx.fillRect(mx, my + r * ch - 2, W - mx * 2, 2);
     for (let c = 0; c < cols; c++) {
       const x = mx + c * cw + cw * 0.18;
       const y = my + r * ch + ch * 0.16;
       const w = cw * 0.64, h = ch * 0.62;
       const roll = rand();
       if (roll < 0.16) {
-        // dark recessed opening
         ctx.fillStyle = '#232a31';
+        hctx.fillStyle = '#262626';
       } else if (roll < 0.38) {
-        // lit window (warm)
         ctx.fillStyle = rand() < 0.5 ? '#ffca7a' : '#ffe3ae';
+        hctx.fillStyle = '#595959';
       } else {
-        // glass reflection, values drift with the noise field
         const n = noise.unit((r * cols + c) * 3.1, seed);
         const g = 74 + Math.floor(n * 60);
-        ctx.fillStyle = `rgb(${g * 0.82 | 0},${g * 0.98 | 0},${g + 24})`;
+        ctx.fillStyle = 'rgb(' + (g * 0.82 | 0) + ',' + (g * 0.98 | 0) + ',' + (g + 24) + ')';
+        hctx.fillStyle = '#404040';
       }
       ctx.fillRect(x, y, w, h);
-      // frame highlight (top) + sill shadow (bottom)
+      hctx.fillRect(x, y, w, h);
       ctx.fillStyle = 'rgba(255,255,255,0.28)';
       ctx.fillRect(x, y, w, 2);
       ctx.fillStyle = 'rgba(30,34,40,0.4)';
       ctx.fillRect(x, y + h, w, 3);
-      // occasional AC unit under the window
+      hctx.fillStyle = '#8a8a8a';
+      hctx.fillRect(x, y + h, w, 3);
       if (rand() < 0.14) {
         ctx.fillStyle = '#d7dade';
         ctx.fillRect(x + w * 0.2, y + h + 4, w * 0.55, 6);
+        hctx.fillStyle = '#909090';
+        hctx.fillRect(x + w * 0.2, y + h + 4, w * 0.55, 6);
       }
     }
   }
-  return toTexture(canvas, false);
+  return {
+    map: toTexture(canvas, false),
+    normalMap: makeNormalTextureFromHeight(hcanvas, 2),
+  };
+}
+
+export function makeFacadeTexture(seed = 7, cols = 5, rows = 8) {
+  return makeFacadeTextures(seed, cols, rows).map;
+}
+
+// Ground PBR maps: colour grain (existing) + normal map from an fBm
+// height field + roughness map (worn, mostly rough).
+export function makeGroundMaps(seed = 991) {
+  const S = 256;
+  const noise = new Noise2D(seed);
+  const [hcanvas, hctx] = makeCanvas(S, S);
+  const himg = hctx.createImageData(S, S);
+  const [rcanvas, rctx] = makeCanvas(S, S);
+  const rimg = rctx.createImageData(S, S);
+  const rnoise = new Noise2D(seed + 777);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const n = noise.fbm(x * 0.05, y * 0.05, 3) * 0.5 + 0.5;
+      const fine = noise.noise(x * 0.5, y * 0.5) * 0.5 + 0.5;
+      const hv = 90 + n * 70 + fine * 35;
+      const i = (y * S + x) * 4;
+      himg.data[i] = himg.data[i + 1] = himg.data[i + 2] = hv;
+      himg.data[i + 3] = 255;
+      const rv = 195 + rnoise.unit(x * 0.06, y * 0.06, 2) * 60;
+      rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = rv;
+      rimg.data[i + 3] = 255;
+    }
+  }
+  hctx.putImageData(himg, 0, 0);
+  rctx.putImageData(rimg, 0, 0);
+  return {
+    map: makeGroundGrainTexture(seed),
+    normalMap: makeNormalTextureFromHeight(hcanvas, 2.5, true),
+    roughnessMap: toTexture(rcanvas, true),
+  };
+}
+
+// Procedural equirect sky for image-based PBR lighting: gradient sky,
+// warm horizon haze, sun disc + glow, soft cloud blobs, ground bounce.
+export function makeEnvironmentTexture() {
+  const W = 1024, H = 512;
+  const [canvas, ctx] = makeCanvas(W, H);
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0.0, '#4f9fd8');
+  grad.addColorStop(0.42, '#8fc7ec');
+  grad.addColorStop(0.52, '#d9eef9');
+  grad.addColorStop(0.56, '#e8dcc0');
+  grad.addColorStop(0.62, '#b3a37e');
+  grad.addColorStop(1.0, '#6f6249');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  const rand = seededRng(2024);
+  // soft clouds in the upper sky
+  for (let i = 0; i < 46; i++) {
+    const cx = rand() * W, cy = H * (0.08 + rand() * 0.3);
+    const rw = 30 + rand() * 90;
+    const g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, rw);
+    g2.addColorStop(0, 'rgba(255,255,255,0.20)');
+    g2.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rw, rw * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // sun glow + disc (azimuth matched roughly to the directional light)
+  const sx = W * 0.72, sy = H * 0.30;
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 190);
+  sg.addColorStop(0, 'rgba(255,250,230,0.95)');
+  sg.addColorStop(0.25, 'rgba(255,244,200,0.45)');
+  sg.addColorStop(1, 'rgba(255,244,200,0)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(sx - 190, sy - 190, 380, 380);
+  ctx.fillStyle = '#fffbe8';
+  ctx.beginPath();
+  ctx.arc(sx, sy, 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = toTexture(canvas, false);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
 }
 
 // Soft cloud sprite: cluster of radial-gradient blobs, alpha falloff.

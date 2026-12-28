@@ -44,6 +44,16 @@ for the full design document and research summary.
   lamps/fences align like real street furniture, plus distant skyline
 - Game-over RUN AGAIN button works on touch (overlay taps no longer
   blocked), Space also restarts after game over
+- **PBR materials everywhere**: metallic/roughness shading with a
+  procedural image-based environment (gradient sky + sun), ACES tone
+  mapping and soft shadows. Clearcoat car paint, polished glass/chrome,
+  metallic gold/steel prop materials; normal + roughness maps are
+  generated procedurally (ground grain, facade windows) — no image assets.
+- **Blender alternative**: when Blender/`bpy` can't run (missing GL/X
+  libraries in CI/sandboxes), `tools/gen_models_trimesh.py` (pure-Python
+  `trimesh`) regenerates the static prop GLBs at high-poly density with
+  PBR materials. Character/guard/dog rigs stay as Blender GLBs so their
+  joint hierarchy is preserved.
 
 ## Run it
 

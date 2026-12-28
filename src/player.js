@@ -39,6 +39,26 @@ export class Player {
         strap.position.set(sx * 0.11, 0.28, -0.15);
         this.j.torso.add(strap);
       }
+      // Hood resting behind the neck + hanging drawstrings (front).
+      // Torso-local: back is +z, chest faces -z, neck near y=0.55.
+      const hoodMat = new THREE.MeshStandardMaterial({ color: 0xe9e5dc, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.35 });
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), hoodMat);
+      hood.scale.set(1.15, 0.85, 0.62);
+      hood.position.set(0, 0.55, 0.17);
+      hood.castShadow = true;
+      this.j.torso.add(hood);
+      const stringMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.7, metalness: 0.1, envMapIntensity: 0.4 });
+      for (const sx of [-1, 1]) {
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 8), stringMat);
+        str.position.set(sx * 0.045, 0.44, -0.165);
+        str.rotation.x = 0.18 * sx;
+        str.rotation.z = sx * 0.12;
+        this.j.torso.add(str);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), tipMat);
+        tip.position.set(sx * 0.045 + sx * 0.012, 0.345, -0.185);
+        this.j.torso.add(tip);
+      }
     }
 
     this.reset();

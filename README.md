@@ -56,6 +56,14 @@ for the full design document and research summary.
   velocity-shaped air pose and a landing squash.
 - Game-over RUN AGAIN button works on touch (overlay taps no longer
   blocked), Space also restarts after game over
+- **Photoreal upgrades**: genre-standard baked ambient occlusion
+  maps on road/grass/facades/bark/leaves, photo glass-tower
+  facades (Facade025A/B), photo grass verges + horizon ground,
+  fabric textures on the character's hoodie/jeans/cap and the
+  guard's uniform, clearcoat lacquer on painted props/gold, and
+  a second-generation organic tree (leaning tapered trunk, root
+  flare, thick limbs, asymmetric 8-cluster canopy) — with the
+  pale-trunk tint bug fixed (tints now land with their photo).
 - **Real photo PBR textures** (CC0, from GitHub): ambientCG asphalt
   road, concrete sidewalk/facades, bark trunks, leaf-litter canopy
   and brushed-metal car-paint roughness — sourced from the

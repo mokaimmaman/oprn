@@ -279,7 +279,62 @@ export function loadPhotoTexture(key, file, opts = {}) {
 export function applyPhotoMap(mat, slot, key, file, opts = {}) {
   const tex = loadPhotoTexture(key, file, opts);
   const e = _photoCache.get(key);
-  const assign = (t) => { mat[slot] = t; mat.needsUpdate = true; };
+  const assign = (t) => {
+    mat[slot] = t;
+    if (opts.onAssign) opts.onAssign(mat);
+    mat.needsUpdate = true;
+  };
   if (e.loaded) assign(tex);
   else e.cbs.push(assign);
+}
+
+// Name-based photo assignment shared by GLB templates (models.js) and
+// per-instance material clones (world.js tree tinting). Callers must
+// only invoke this for meshes whose geometry has UVs. Colour tints are
+// applied via onAssign so they land together with the photo itself.
+export function applySurfacePhoto(mat) {
+  const n = (mat.name || '').toLowerCase();
+  const R2 = [2, 2];
+  if (n === 'wood') {
+    applyPhotoMap(mat, 'map', 'barkColor', 'bark_color.jpg', {
+      srgb: true, repeat: R2, onAssign: (m) => m.color.setHex(0xc79a63),
+    });
+    applyPhotoMap(mat, 'normalMap', 'barkNormal', 'bark_normal.jpg', { repeat: R2 });
+    applyPhotoMap(mat, 'aoMap', 'barkAO', 'bark_ao.jpg', { repeat: R2 });
+  } else if (n === 'leaf1' || n === 'leaf2') {
+    const tint = n === 'leaf1' ? 0x7fb35a : 0x9ccb6d;
+    applyPhotoMap(mat, 'map', 'leavesColor', 'leaves_color.jpg', {
+      srgb: true, repeat: R2, onAssign: (m) => m.color.setHex(tint),
+    });
+    applyPhotoMap(mat, 'normalMap', 'leavesNormal', 'leaves_normal.jpg', { repeat: R2 });
+    applyPhotoMap(mat, 'roughnessMap', 'leavesRough', 'leaves_roughness.jpg', { repeat: R2 });
+    applyPhotoMap(mat, 'aoMap', 'leavesAO', 'leaves_ao.jpg', { repeat: R2 });
+  } else if (n === 'hoodie' || n === 'shoe' || n === 'capwhite') {
+    const tint = n === 'hoodie' ? 0xf2f0eb : 0xffffff;
+    applyPhotoMap(mat, 'map', 'fabricWhiteColor', 'fabric_white_color.jpg', {
+      srgb: true, repeat: R2, onAssign: (m) => m.color.setHex(tint),
+    });
+    applyPhotoMap(mat, 'normalMap', 'fabricWhiteNormal', 'fabric_white_normal.jpg', { repeat: R2 });
+    applyPhotoMap(mat, 'roughnessMap', 'fabricWhiteRough', 'fabric_white_roughness.jpg', { repeat: R2 });
+  } else if (n === 'jeans' || n === 'denim') {
+    applyPhotoMap(mat, 'map', 'fabricBlueColor', 'fabric_blue_color.jpg', {
+      srgb: true, repeat: R2, onAssign: (m) => m.color.setHex(0xa9c2e8),
+    });
+    applyPhotoMap(mat, 'normalMap', 'fabricBlueNormal', 'fabric_blue_normal.jpg', { repeat: R2 });
+    applyPhotoMap(mat, 'roughnessMap', 'fabricBlueRough', 'fabric_blue_roughness.jpg', { repeat: R2 });
+  } else if (n === 'capred') {
+    applyPhotoMap(mat, 'map', 'fabricRedColor', 'fabric_red_color.jpg', {
+      srgb: true, repeat: R2, onAssign: (m) => m.color.setHex(0xffffff),
+    });
+    applyPhotoMap(mat, 'normalMap', 'fabricRedNormal', 'fabric_red_normal.jpg', { repeat: R2 });
+  } else if (n === 'guardgreen') {
+    applyPhotoMap(mat, 'map', 'fabricOliveColor', 'fabric_olive_color.jpg', {
+      srgb: true, repeat: R2, onAssign: (m) => m.color.setHex(0xffffff),
+    });
+    applyPhotoMap(mat, 'normalMap', 'fabricOliveNormal', 'fabric_olive_normal.jpg', { repeat: R2 });
+  } else if (n === 'dogwhite') {
+    applyPhotoMap(mat, 'map', 'fabricFurColor', 'fabric_fur_color.jpg', {
+      srgb: true, repeat: [3, 3], onAssign: (m) => m.color.multiplyScalar(1.3),
+    });
+  }
 }

@@ -19,6 +19,28 @@ export class Player {
     };
     scene.add(this.root);
 
+    // High-poly detail: backpack (body + flap) and chest straps, parented
+    // to the torso joint so they follow every animation. Back is +z in
+    // torso-local space (character faces -z).
+    if (this.j.torso) {
+      const packMat = new THREE.MeshLambertMaterial({ color: 0xd94f3d });
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.18, 2, 2, 2), packMat);
+      pack.position.set(0, 0.30, 0.24);
+      pack.castShadow = true;
+      this.j.torso.add(pack);
+      const flap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.16, 0.20, 2, 1, 2),
+        new THREE.MeshLambertMaterial({ color: 0xb03a2a }));
+      flap.position.set(0, 0.50, 0.24);
+      this.j.torso.add(flap);
+      const strapMat = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
+      for (const sx of [-1, 1]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.03), strapMat);
+        strap.position.set(sx * 0.11, 0.28, -0.15);
+        this.j.torso.add(strap);
+      }
+    }
+
     this.reset();
   }
 

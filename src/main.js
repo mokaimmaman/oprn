@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { AudioSys } from './audio.js';
 import { UI } from './ui.js';
 import { makeEnvironmentTexture } from './textures.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const params = new URLSearchParams(location.search);
 const SOAK = params.has('soak');
@@ -46,17 +47,27 @@ async function boot() {
 
   scene = new THREE.Scene();
 
-  // PBR image-based lighting: PMREM environment from a procedural
-  // equirect sky (gradient + sun + clouds), ACES filmic tone mapping
+  // PBR image-based lighting: real CC0 HDRI sky (Poly Haven
+  // kloofendal_43d_clear_puresky 1K, assets/env/sky.hdr — see
+  // assets/env/CREDITS.md) through PMREM. The procedural canvas sky
+  // is the instant fallback; the HDRI swaps in when it finishes
+  // loading (and simply never swaps if the fetch fails).
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = makeEnvironmentTexture();
   scene.environment = pmrem.fromEquirectangular(envTex).texture;
   envTex.dispose();
-  pmrem.dispose();
+  new RGBELoader().loadAsync('assets/env/sky.hdr').then((hdr) => {
+    const rt = pmrem.fromEquirectangular(hdr);
+    const old = scene.environment;
+    scene.environment = rt.texture;
+    if (old) old.dispose();
+    hdr.dispose();
+    pmrem.dispose();
+  }).catch(() => { pmrem.dispose(); });
   // Neutral tone mapping keeps the bright pre-PBR saturation (ACES read
   // cold/desaturated); exposure lifted slightly for the warm daylight look
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.02; // HDRI sun is HDR-bright: pull exposure back
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   camera = new THREE.PerspectiveCamera(CFG.fovBase, innerWidth / innerHeight, 0.1, 320);
   camera.position.set(0, 2, -7);

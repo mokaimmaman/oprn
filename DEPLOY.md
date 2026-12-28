@@ -145,3 +145,14 @@ To swap a texture: overwrite the matching file in
   hoodie/jeans/caps/guard uniform/dog (all character GLBs have UVs),
   plus runtime hood + drawstrings. Joint hierarchy untouched.
 - **New sets**: Facade025A/B glass towers, Grass001 verges/horizon.
+
+## Photorealism research
+
+`PHOTOREAL.md` (repo root) holds the full audit: current-state
+inventory, gap analysis, every GitHub repo searched (zuujis-cc0
+ambientCG/PolyHaven mirrors, three.js postprocessing, PH models
+incl. `covered_car`), verdicts, and the P0/P1/P2 roadmap. Short
+version: there is no turnkey photoreal three.js runner repo —
+the component approach (CC0 photo PBR + HDRI + tuned three.js)
+is the right path; P1 items are anisotropy 8–16, 2K road set,
+more facade slots, painted-metal sets, bevelled prop boxes.

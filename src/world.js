@@ -108,7 +108,7 @@ function buildSegmentGeometry() {
 // Footprint depth (local z) <= 4.2m so it stays on its plot.
 function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
   const rand = seededRng(seedVal);
-  const H = 4.2 + rand() * 6.8;             // total height 4.2..11 m
+  const H = 5.0 + rand() * 7.5;             // total height 5..12.5 m (2+ storeys vs 1.7 m human)
   const wAlong = 3.2 + rand() * 1.6;        // local x (along road)
   const dAcross = 3.0 + rand() * 1.2;       // local z (toward road)
   const tex = facadeTexs[(rand() * facadeTexs.length) | 0];
@@ -132,7 +132,7 @@ function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
     return m;
   };
 
-  const setback = H > 6.2 && rand() < 0.72;
+  const setback = H > 7.0 && rand() < 0.72;
   const lowerH = setback ? H * 0.62 : H;
   const main = new THREE.Mesh(new THREE.BoxGeometry(wAlong, lowerH, dAcross), wallMats);
   main.position.y = lowerH / 2;
@@ -150,7 +150,7 @@ function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
   // parapet slab capping the very top
   addBox(topW + 0.16, 0.16, topD + 0.16, roofMat, 0, H + 0.08, 0);
   // balcony slabs on the road-facing (+z) facade, lower section only
-  for (let by = 2.7; by < lowerH - 0.4; by += 2.7) {
+  for (let by = 2.9; by < lowerH - 0.4; by += 2.7) {
     addBox(wAlong * 0.82, 0.07, 0.24, trimMat, 0, by, dAcross / 2 + 0.12);
   }
   // entrance door + canopy
@@ -176,17 +176,19 @@ export class World {
     scene.fog = new THREE.Fog(CFG.fog.color, CFG.fog.near, CFG.fog.far);
 
     // lights
-    this.hemi = new THREE.HemisphereLight(0xbfe3ff, 0xd9c79a, 0.55); // env IBL carries the rest
+    // warm daylight: soft sky-blue/ground-amber hemisphere + warm sun
+    // (lower angle -> longer, softer-looking directional shadows)
+    this.hemi = new THREE.HemisphereLight(0xdcefff, 0xe8cd94, 0.85);
     scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff2d9, 2.2);
-    this.sun.position.set(14, 24, 10);
+    this.sun = new THREE.DirectionalLight(0xffe0b0, 2.5);
+    this.sun.position.set(16, 20, 9);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 4;
     const sc = this.sun.shadow.camera;
-    sc.left = -18; sc.right = 18; sc.top = 24; sc.bottom = -24;
+    sc.left = -18; sc.right = 18; sc.top = 26; sc.bottom = -26;
     sc.near = 4; sc.far = 70;
     scene.add(this.sun);
     scene.add(this.sun.target);
@@ -215,9 +217,6 @@ export class World {
     ];
     this.cloudTex = makeCloudTexture(55);
     this.roofMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.4 });
-    this.skylineGeo = new THREE.BoxGeometry(1, 1, 1);
-    this.skylineGeo.translate(0, 0.5, 0); // origin at base for height scaling
-    this.skylineMat = new THREE.MeshStandardMaterial({ color: 0x86a3c0, roughness: 0.9, metalness: 0.1, envMapIntensity: 0.5 });
     this.segMat = new THREE.MeshStandardMaterial({
       vertexColors: true, map: this.groundMaps.map,
       normalMap: this.groundMaps.normalMap,
@@ -232,11 +231,6 @@ export class World {
       m.position.z = -i * CFG.segLen + CFG.segLen / 2;
       scene.add(m);
       this.segments.push(m);
-      m.userData.skyline = [-1, 1].map(() => {
-        const s = new THREE.Mesh(this.skylineGeo, this.skylineMat);
-        s.visible = false;
-        return s;
-      });
     }
 
     // prop pool (fixed type counts; recycled by repositioning only)
@@ -259,50 +253,6 @@ export class World {
               o.material.color.offsetHSL((tr() - 0.5) * 0.04, 0, (tr() - 0.5) * 0.09);
             }
           });
-        }
-        if (name === 'tree') {
-          // extra high-poly foliage: noise-displaced icosphere blobs
-          // clustered on the GLB canopy (canopy centres in glTF space)
-          const leafMats = [
-            new THREE.MeshStandardMaterial({ color: 0x4da344, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 }),
-            new THREE.MeshStandardMaterial({ color: 0x67bd52, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.35 }),
-          ];
-          const blobs = [
-            [0, 0.95, 0, 0.34], [-0.30, 1.18, 0.14, 0.26],
-            [0.30, 1.24, -0.12, 0.24], [0.02, 1.52, 0.05, 0.22],
-          ];
-          blobs.forEach(([bx, by, bz, br], bi) => {
-            const geo = new THREE.IcosahedronGeometry(br, 2);
-            const pos = geo.attributes.position;
-            const v = new THREE.Vector3();
-            const seedOff = this.props.length * 3.7 + bi * 11.1;
-            for (let vi = 0; vi < pos.count; vi++) {
-              v.fromBufferAttribute(pos, vi);
-              const d = 1 + (this.noise.unit(v.x * 9 + seedOff, v.y * 9 - v.z * 7) - 0.5) * 0.38;
-              v.multiplyScalar(d);
-              pos.setXYZ(vi, v.x, v.y, v.z);
-            }
-            geo.computeVertexNormals();
-            const m = new THREE.Mesh(geo, leafMats[bi % 2]);
-            m.position.set(bx, by, bz);
-            m.castShadow = true;
-            p.add(m);
-          });
-        }
-        if (name === 'lamp') {
-          // glowing bulb sphere in the head + flared base (glTF head at
-          // (0, 2.74, -0.42); bulb sits just under it)
-          const bulb = new THREE.Mesh(
-            new THREE.SphereGeometry(0.085, 20, 14),
-            new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0x8a5f1e, roughness: 0.4, metalness: 0.0, envMapIntensity: 0.6 }));
-          bulb.position.set(0, 2.66, -0.42);
-          p.add(bulb);
-          const base = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.09, 0.13, 0.3, 20),
-            new THREE.MeshStandardMaterial({ color: 0x8f959c, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.0 }));
-          base.position.y = 0.15;
-          base.castShadow = true;
-          p.add(base);
         }
         p.userData.propType = name;
         p.visible = false;
@@ -348,21 +298,6 @@ export class World {
       const c = 0.93 + tu * 0.14;
       seg.material.color.setRGB(c, c * 0.995, c * 0.985);
     }
-    // distant skyline silhouettes on the far ground plane (y=-0.28):
-    // heights/widths from the noise field, fogged naturally at range
-    if (seg.userData.skyline) {
-      seg.userData.skyline.forEach((s, idx) => {
-        const sideS = idx === 0 ? -1 : 1;
-        const hu = this.noise.unit(seg.position.z * 0.02 + idx * 31.7, 6.6);
-        const wu = this.noise.unit(seg.position.z * 0.017 - idx * 9.3, -2.2);
-        s.scale.set(6 + wu * 7, 6 + hu * 11, 6 + ((hu + wu) / 2) * 7);
-        s.position.set(
-          sideS * (25 + wu * 11), -0.28,
-          (this.noise.unit(seg.position.z * 0.05 + idx * 7, 1.1) - 0.5) * CFG.segLen * 0.8);
-        s.visible = true;
-        seg.add(s);
-      });
-    }
     for (let k = 0; k < 3; k++) {
       const p = this.props[this.propCursor];
       this.propCursor = (this.propCursor + 1) % this.props.length;
@@ -383,13 +318,13 @@ export class World {
         // Buildings go on the flat plots (top y=0) far enough out that the
         // whole footprint rests on ground at or above y=0 (plot flush,
         // grass edge slightly sunk) — never floating over the road.
-        s = 0.85 + u3 * 0.4;
+        s = 0.9 + u3 * 0.3;
         x = side * (10.4 + u1 * 0.7);
         y = 0;
       } else if (type === 'lamp') {
         // Lamps line the inner grass edge at a steady per-segment
         // rhythm, like real street lighting
-        s = 0.95 + u3 * 0.15;
+        s = 0.97 + u3 * 0.08;
         x = side * 7.35;
         y = 0.10;
         z = -3.2;
@@ -404,8 +339,8 @@ export class World {
         // Trees on the grass strip only (top y=0.10, |x| >= 7.3) — the
         // footpath (sidewalk, ends at |x| = 7.075) stays completely
         // clear: nothing stands on it, not even trees.
-        s = 0.8 + u3 * 0.7;
-        x = side * (7.3 + u1 * 1.5);
+        s = 0.85 + u3 * 0.32;
+        x = side * (7.55 + u1 * 1.35);
         y = 0.10;
       }
       p.position.set(x, y, z);

@@ -53,8 +53,10 @@ async function boot() {
   scene.environment = pmrem.fromEquirectangular(envTex).texture;
   envTex.dispose();
   pmrem.dispose();
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  // Neutral tone mapping keeps the bright pre-PBR saturation (ACES read
+  // cold/desaturated); exposure lifted slightly for the warm daylight look
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   camera = new THREE.PerspectiveCamera(CFG.fovBase, innerWidth / innerHeight, 0.1, 320);
   camera.position.set(0, 2, -7);
@@ -72,6 +74,7 @@ async function boot() {
 
   // guard + dog (chase / catch cinematic)
   guard = models.instantiate('guard');
+  guard.scale.setScalar(1.32); // Blender guard is 1.33 m — scale to a 1.76 m adult
   guard.visible = false;
   scene.add(guard);
   // flashlight in the guard's right hand (follows the arm joint)
@@ -98,7 +101,7 @@ async function boot() {
 
   wireUI();
   input.init({
-    left: onLeft, right: onRight, jump: onJump, roll: onRoll,
+    left: onLeft, right: onRight, jump: onJump, jumpRelease: onJumpRelease, roll: onRoll,
     pause: onPauseKey, debug: onDebug, mute: onMute,
   });
   addEventListener('resize', onResize);
@@ -208,6 +211,7 @@ function onJump() {
     if (player.jump()) audio.sfx('jump');
   } else if (state === 'menu' || state === 'over') startRun(); // Space/↑ = RUN! / replay
 }
+function onJumpRelease() { if (state === 'run') player.releaseJump(); }
 function onRoll() { if (state === 'run') { if (player.roll()) audio.sfx('roll'); } }
 
 function onPauseKey() {

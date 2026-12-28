@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { applyPhotoMap } from './textures.js';
 import { CFG } from './config.js';
 
 // High-poly procedural road car: extruded bevelled side-profile body,
@@ -13,10 +14,11 @@ function buildCarTemplate() {
   root.name = 'car_root';
   // PBR car paint: metallic base + clearcoat lacquer over it
   const body = new THREE.MeshPhysicalMaterial({
-    color: 0xd93a2b, metalness: 0.65, roughness: 0.34,
+    color: 0xd93a2b, metalness: 0.65, roughness: 0.9, // x metal roughnessMap below (~0.4)
     clearcoat: 1.0, clearcoatRoughness: 0.14, envMapIntensity: 1.15,
   });
   body.name = 'carBody';
+  applyPhotoMap(body, 'roughnessMap', 'metalRough', 'metal_roughness.jpg', { repeat: [0.7, 0.7] });
   const trim = new THREE.MeshStandardMaterial({ color: 0x9aa2ab, metalness: 0.95, roughness: 0.28, envMapIntensity: 1.2 });
   const glassM = new THREE.MeshStandardMaterial({ color: 0x1d2b36, metalness: 0.9, roughness: 0.07, envMapIntensity: 1.5 });
   const tyreM = new THREE.MeshStandardMaterial({ color: 0x151619, metalness: 0.0, roughness: 0.96, envMapIntensity: 0.25 });
@@ -171,6 +173,22 @@ function tunePBRMaterials(root) {
       } else {
         std.metalness = 0.0; std.roughness = 0.8; std.envMapIntensity = 0.45;
       }
+      // Real CC0 photo PBR maps (assets/textures/, see CREDITS.md) —
+      // assigned only where geometry has UVs: tree trunk cylinders get
+      // bark, foliage blobs get leaf litter. Fence wood (box, no UV)
+      // keeps its plain tuned PBR.
+      if (o.geometry && o.geometry.attributes && o.geometry.attributes.uv) {
+        if (n === 'wood') {
+          std.color.setHex(0xffffff); // let the bark photo show through
+          applyPhotoMap(std, 'map', 'barkColor', 'bark_color.jpg', { srgb: true, repeat: [2, 2] });
+          applyPhotoMap(std, 'normalMap', 'barkNormal', 'bark_normal.jpg', { repeat: [2, 2] });
+        } else if (n === 'leaf1' || n === 'leaf2') {
+          std.color.multiplyScalar(1.55); // lift photo x green tint
+          applyPhotoMap(std, 'map', 'leavesColor', 'leaves_color.jpg', { srgb: true, repeat: [2, 2] });
+          applyPhotoMap(std, 'normalMap', 'leavesNormal', 'leaves_normal.jpg', { repeat: [2, 2] });
+          applyPhotoMap(std, 'roughnessMap', 'leavesRough', 'leaves_roughness.jpg', { repeat: [2, 2] });
+        }
+      }
       return std;
     });
     o.material = Array.isArray(o.material) ? tuned : tuned[0];
@@ -211,10 +229,11 @@ export class Models {
     // pre-built material variants for car bodies (shared, tiny program count)
     for (const c of CFG.carColors) {
       const m = new THREE.MeshPhysicalMaterial({
-        color: c, metalness: 0.65, roughness: 0.34,
+        color: c, metalness: 0.65, roughness: 0.9, // x metal roughnessMap below (~0.4)
         clearcoat: 1.0, clearcoatRoughness: 0.14, envMapIntensity: 1.15,
       });
       m.name = 'carBody';
+      applyPhotoMap(m, 'roughnessMap', 'metalRough', 'metal_roughness.jpg', { repeat: [0.7, 0.7] });
       this.carBodyMats.push(m);
     }
   }

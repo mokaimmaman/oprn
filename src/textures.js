@@ -247,3 +247,39 @@ export function makeCloudTexture(seed = 55) {
   }
   return toTexture(canvas, false);
 }
+
+// ---------------------------------------------------------------------------
+// Photo PBR textures (CC0 — ambientCG via the zuujis-cc0 GitHub mirror;
+// see assets/textures/CREDITS.md). Loaded lazily: materials keep their
+// procedural look until each photo arrives, then the map is patched in.
+// A failed load simply leaves the procedural material untouched, so the
+// game can never break because of a missing texture file.
+// ---------------------------------------------------------------------------
+
+const _photoCache = new Map();
+
+export function loadPhotoTexture(key, file, opts = {}) {
+  let e = _photoCache.get(key);
+  if (!e) {
+    e = { loaded: false, cbs: [], tex: null };
+    _photoCache.set(key, e);
+    e.tex = new THREE.TextureLoader().load(
+      'assets/textures/' + file,
+      () => { e.loaded = true; e.cbs.splice(0).forEach((cb) => cb(e.tex)); },
+      undefined,
+      () => { /* leave procedural fallback in place */ });
+    e.tex.wrapS = e.tex.wrapT = THREE.RepeatWrapping;
+    e.tex.anisotropy = 4;
+    if (opts.srgb) e.tex.colorSpace = THREE.SRGBColorSpace;
+    if (opts.repeat) e.tex.repeat.set(opts.repeat[0], opts.repeat[1]);
+  }
+  return e.tex;
+}
+
+export function applyPhotoMap(mat, slot, key, file, opts = {}) {
+  const tex = loadPhotoTexture(key, file, opts);
+  const e = _photoCache.get(key);
+  const assign = (t) => { mat[slot] = t; mat.needsUpdate = true; };
+  if (e.loaded) assign(tex);
+  else e.cbs.push(assign);
+}

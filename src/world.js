@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Noise2D, seededRng } from './noise.js';
-import { makeGroundMaps, makeFacadeTextures, makeCloudTexture } from './textures.js';
+import { makeGroundMaps, makeFacadeTextures, makeCloudTexture, applyPhotoMap } from './textures.js';
 
 // ---------------------------------------------------------------------------
 // Merged segment geometry: 3-lane asphalt road + dashed lane markings +
@@ -45,58 +45,64 @@ function box(arr, idx, cx, cy, cz, sx, sy, sz, color) {
 
 function buildSegmentGeometry() {
   const L = CFG.segLen;
-  const arr = { pos: [], col: [], uv: [], idx: [] };
-  const ASPHALT = 0x3d3d44, ASPHALT_DK = 0x33333a, CURB = 0x9aa0a6;
-  const SIDEWALK = 0xb9bdc2, GRASS = 0x7ccf5e, SAND = 0xe8c78f, PAINT = 0xf4f4f0, YELLOW = 0xf2c230;
+  // Three sub-geometries with different materials:
+  //  road     — CC0 photo asphalt (vertex colours near-white, photo shows)
+  //  concrete — CC0 photo concrete curbs + sidewalks
+  //  rest     — paint markings, grass, plots (procedural grain material)
+  const road = { pos: [], col: [], uv: [], idx: [] };
+  const conc = { pos: [], col: [], uv: [], idx: [] };
+  const rest = { pos: [], col: [], uv: [], idx: [] };
+  const ASPHALT_DK = 0xd9d9d9, CURB = 0xe2e2e2;
+  const SIDEWALK = 0xf4f4f4, GRASS = 0x7ccf5e, SAND = 0xe8c78f, PAINT = 0xf4f4f0, YELLOW = 0xf2c230;
 
-  // asphalt bed (top face at y = 0)
-  box(arr, 0, 0, -0.15, 0, 7.6, 0.3, L, ASPHALT);
-  // subtle inner asphalt shading strips along the wheel paths
+  // asphalt bed (top face at y = 0) + wheel-path shading strips
+  box(road, 0, 0, -0.15, 0, 7.6, 0.3, L, 0xffffff);
   for (const lane of CFG.laneX) {
-    box(arr, 0, lane - 0.55, 0.002, 0, 0.5, 0.006, L, ASPHALT_DK);
-    box(arr, 0, lane + 0.55, 0.002, 0, 0.5, 0.006, L, ASPHALT_DK);
+    box(road, 0, lane - 0.55, 0.002, 0, 0.5, 0.006, L, ASPHALT_DK);
+    box(road, 0, lane + 0.55, 0.002, 0, 0.5, 0.006, L, ASPHALT_DK);
   }
   // solid edge lines
-  box(arr, 0, -3.42, 0.008, 0, 0.13, 0.016, L, PAINT);
-  box(arr, 0,  3.42, 0.008, 0, 0.13, 0.016, L, PAINT);
+  box(rest, 0, -3.42, 0.008, 0, 0.13, 0.016, L, PAINT);
+  box(rest, 0,  3.42, 0.008, 0, 0.13, 0.016, L, PAINT);
   // dashed lane dividers at x = ±1.1 (boundaries of the 3 lanes)
   const dashLen = 1.15, gap = 1.05, step = dashLen + gap;
   const n = Math.floor(L / step);
   for (const bx of [-1.1, 1.1]) {
     for (let i = 0; i < n; i++) {
       const z = -L / 2 + (i + 0.5) * step;
-      box(arr, 0, bx, 0.008, z, 0.13, 0.016, dashLen, PAINT);
+      box(rest, 0, bx, 0.008, z, 0.13, 0.016, dashLen, PAINT);
     }
   }
-  // solid double yellow line down the exact middle? no — lanes split at ±1.1;
-  // add reflector studs along the outer lines instead (small yellow dots)
+  // reflector studs along the outer lines (small yellow dots)
   for (let i = 0; i < 6; i++) {
     const z = -L / 2 + (i + 0.5) * (L / 6);
-    box(arr, 0, -3.0, 0.008, z, 0.12, 0.02, 0.12, YELLOW);
-    box(arr, 0,  3.0, 0.008, z, 0.12, 0.02, 0.12, YELLOW);
+    box(rest, 0, -3.0, 0.008, z, 0.12, 0.02, 0.12, YELLOW);
+    box(rest, 0,  3.0, 0.008, z, 0.12, 0.02, 0.12, YELLOW);
   }
-  // curbs
-  box(arr, 0, -3.95, 0.05, 0, 0.35, 0.4, L, CURB);
-  box(arr, 0,  3.95, 0.05, 0, 0.35, 0.4, L, CURB);
-  // concrete sidewalks (raised, top y=0.19) — extended to meet the grass
-  // so there is no gap strip with no surface under the props
-  box(arr, 0, -5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
-  box(arr, 0,  5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
+  // curbs + concrete sidewalks (raised, top y=0.19) — extended to meet
+  // the grass so there is no gap strip under the props
+  box(conc, 0, -3.95, 0.05, 0, 0.35, 0.4, L, CURB);
+  box(conc, 0,  3.95, 0.05, 0, 0.35, 0.4, L, CURB);
+  box(conc, 0, -5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
+  box(conc, 0,  5.6, 0.02, 0, 2.95, 0.34, L, SIDEWALK);
   // grassy verges (top y=0.10)
-  box(arr, 0, -8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
-  box(arr, 0,  8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
+  box(rest, 0, -8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
+  box(rest, 0,  8.05, -0.05, 0, 2.0, 0.3, L, GRASS);
   // building plots (top y=0, flat, |x| 8..14) — buildings sit flush on
   // this, never floating over the road
-  box(arr, 0, -11.0, -0.10, 0, 6.0, 0.2, L, SAND);
-  box(arr, 0, 11.0, -0.10, 0, 6.0, 0.2, L, SAND);
+  box(rest, 0, -11.0, -0.10, 0, 6.0, 0.2, L, SAND);
+  box(rest, 0, 11.0, -0.10, 0, 6.0, 0.2, L, SAND);
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(arr.pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(arr.col, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(arr.uv, 2));
-  geo.setIndex(arr.idx);
-  geo.computeVertexNormals();
-  return geo;
+  const finish = (a) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(a.pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(a.col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(a.uv, 2));
+    geo.setIndex(a.idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  return { road: finish(road), concrete: finish(conc), rest: finish(rest) };
 }
 
 // ---------------------------------------------------------------------------
@@ -118,9 +124,11 @@ function buildProceduralBuilding(facadeTexs, roofMat, seedVal) {
     0.74 + rand() * 0.18);
   const facadeMat = new THREE.MeshStandardMaterial({
     map: tex.map, normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    normalScale: new THREE.Vector2(0.45, 0.45),
     color: tint, metalness: 0.04, roughness: 0.82, envMapIntensity: 0.5,
   });
+  applyPhotoMap(facadeMat, 'normalMap', 'concreteNormal', 'concrete_normal.jpg');
+  applyPhotoMap(facadeMat, 'roughnessMap', 'concreteRough', 'concrete_roughness.jpg');
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xb9bec6, metalness: 0.0, roughness: 0.7, envMapIntensity: 0.4 });
   const doorMat = new THREE.MeshStandardMaterial({ color: 0x33404c, metalness: 0.6, roughness: 0.35, envMapIntensity: 0.9 });
   const wallMats = [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat];
@@ -208,7 +216,7 @@ export class World {
 
     // road segments — one shared geometry (per-segment material clone so
     // procedural noise can tint each stretch of ground slightly)
-    this.segGeo = buildSegmentGeometry();
+    this.segGeos = buildSegmentGeometry();
     this.groundMaps = makeGroundMaps(991);
     this.facadeTexs = [
       makeFacadeTextures(11, 5, 9),
@@ -224,13 +232,35 @@ export class World {
       roughness: 1.0, metalness: 0.0, envMapIntensity: 0.35,
     });
     this.segMat.normalScale.set(0.8, 0.8);
+    // CC0 photo PBR materials for road + sidewalk (shared across
+    // segments; maps patch in when loaded, procedural until then)
+    this.roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.3 });
+    this.roadMat.normalScale.set(0.85, 0.85);
+    applyPhotoMap(this.roadMat, 'map', 'asphaltColor', 'asphalt_color.jpg', { srgb: true });
+    applyPhotoMap(this.roadMat, 'normalMap', 'asphaltNormal', 'asphalt_normal.jpg');
+    applyPhotoMap(this.roadMat, 'roughnessMap', 'asphaltRough', 'asphalt_roughness.jpg');
+    this.concreteMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.4 });
+    this.concreteMat.normalScale.set(0.6, 0.6);
+    applyPhotoMap(this.concreteMat, 'map', 'concreteColor', 'concrete_color.jpg', { srgb: true });
+    applyPhotoMap(this.concreteMat, 'normalMap', 'concreteNormal', 'concrete_normal.jpg');
+    applyPhotoMap(this.concreteMat, 'roughnessMap', 'concreteRough', 'concrete_roughness.jpg');
+
     this.segments = [];
     for (let i = 0; i < CFG.segCount; i++) {
-      const m = new THREE.Mesh(this.segGeo, this.segMat.clone());
-      m.receiveShadow = true;
-      m.position.z = -i * CFG.segLen + CFG.segLen / 2;
-      scene.add(m);
-      this.segments.push(m);
+      const seg = new THREE.Group();
+      const restMat = this.segMat.clone(); // per-segment tint (rest layer only)
+      const road = new THREE.Mesh(this.segGeos.road, this.roadMat);
+      const conc = new THREE.Mesh(this.segGeos.concrete, this.concreteMat);
+      const rest = new THREE.Mesh(this.segGeos.rest, restMat);
+      for (const mm of [road, conc, rest]) {
+        mm.receiveShadow = true;
+        mm.userData.terrain = true; // kept across segment recycling
+        seg.add(mm);
+      }
+      seg.userData.restMat = restMat;
+      seg.position.z = -i * CFG.segLen + CFG.segLen / 2;
+      scene.add(seg);
+      this.segments.push(seg);
     }
 
     // prop pool (fixed type counts; recycled by repositioning only)
@@ -293,10 +323,10 @@ export class World {
     // Procedural-noise ground tint: each stretch of road/grass/sidewalk
     // gets a slightly different brightness sampled from the noise field
     // at this segment's position (deterministic per recycled position).
-    if (seg.material && seg.material.color) {
+    if (seg.userData.restMat) {
       const tu = this.noise.unit(seg.position.z * 0.008, 4.4);
       const c = 0.93 + tu * 0.14;
-      seg.material.color.setRGB(c, c * 0.995, c * 0.985);
+      seg.userData.restMat.color.setRGB(c, c * 0.995, c * 0.985);
     }
     for (let k = 0; k < 3; k++) {
       const p = this.props[this.propCursor];
@@ -363,7 +393,7 @@ export class World {
         seg.position.z -= span;
         // re-scatter props on recycled segment
         for (let i = seg.children.length - 1; i >= 0; i--) {
-          seg.remove(seg.children[i]);
+          if (seg.children[i].userData.propType) seg.remove(seg.children[i]);
         }
         this.scatterFor(seg);
       }
@@ -374,7 +404,9 @@ export class World {
     for (let i = 0; i < this.segments.length; i++) {
       const seg = this.segments[i];
       seg.position.z = -i * CFG.segLen + CFG.segLen / 2;
-      for (let j = seg.children.length - 1; j >= 0; j--) seg.remove(seg.children[j]);
+      for (let j = seg.children.length - 1; j >= 0; j--) {
+        if (seg.children[j].userData.propType) seg.remove(seg.children[j]);
+      }
     }
     this.scatterProps();
   }

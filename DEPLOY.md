@@ -105,3 +105,25 @@ python3 tools/gen_models_trimesh.py
 It writes tree/lamp/fence/barrier/lowbar/coin/key/power_* into
 `assets/`. The articulated character/guard/dog rigs are intentionally
 not regenerated (their joint hierarchies must stay intact).
+
+## Photo PBR textures — external resources (GitHub)
+
+Yes — CC0 textures can be used, and GitHub is a good source. Searched
+2026-12-27; the **zuujis-cc0** mirror org hosts ambientCG (and Poly
+Haven) assets on GitHub under CC0-1.0, one repo per category
+(`ambientcg-materials-asphalt`, `-concrete`, `-bark`, `-ground`,
+`-metal`, ...), with 1K/2K JPG map sets (Color / NormalGL /
+Roughness) and a MANIFEST.tsv. Chosen: Asphalt004, Concrete016,
+Bark012, Ground020 (leaf litter), Metal009 (roughness only) —
+processed to web size in `assets/textures/` (see CREDITS.md there).
+
+Dead ends worth knowing: `PatrickJnr/cc0-texture-pack` (ambientCG
+assets but compiled to Source 2 `.vtex_c` — not usable directly);
+`VenitStudios/AmbientCG` (addon only, no textures); RubenCUR's
+ArmorPaint CC0 dump (usable originals but multi-MB files). In sandboxes where `raw.githubusercontent.com` is
+blocked, individual files can still be fetched via the GitHub API:
+`gh api repos/<owner>/<repo>/contents/<path> -H "Accept:
+application/vnd.github.raw" > file.jpg`.
+
+To swap a texture: overwrite the matching file in
+`assets/textures/` (same name/size class) — no code change needed.

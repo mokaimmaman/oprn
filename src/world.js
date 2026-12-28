@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
+import { Noise2D } from './noise.js';
 
 // ---------------------------------------------------------------------------
 // Merged segment geometry: 3-lane asphalt road + dashed lane markings +
@@ -124,12 +125,16 @@ export class World {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // road segments — one shared geometry
+    // seeded procedural noise drives roadside scatter + ground tinting
+    this.noise = new Noise2D(1337);
+
+    // road segments — one shared geometry (per-segment material clone so
+    // procedural noise can tint each stretch of ground slightly)
     this.segGeo = buildSegmentGeometry();
     this.segMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.segments = [];
     for (let i = 0; i < CFG.segCount; i++) {
-      const m = new THREE.Mesh(this.segGeo, this.segMat);
+      const m = new THREE.Mesh(this.segGeo, this.segMat.clone());
       m.receiveShadow = true;
       m.position.z = -i * CFG.segLen + CFG.segLen / 2;
       scene.add(m);
@@ -166,31 +171,47 @@ export class World {
   }
 
   scatterFor(seg) {
+    // Procedural-noise ground tint: each stretch of road/grass/sidewalk
+    // gets a slightly different brightness sampled from the noise field
+    // at this segment's position (deterministic per recycled position).
+    if (seg.material && seg.material.color) {
+      const tu = this.noise.unit(seg.position.z * 0.008, 4.4);
+      const c = 0.93 + tu * 0.14;
+      seg.material.color.setRGB(c, c * 0.995, c * 0.985);
+    }
     for (let k = 0; k < 3; k++) {
       const p = this.props[this.propCursor];
       this.propCursor = (this.propCursor + 1) % this.props.length;
       if (p.parent) p.parent.remove(p);
       p.visible = true;
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const z = (Math.random() - 0.5) * CFG.segLen;
       const type = p.userData.propType;
+      // Noise-driven placement: samples drift smoothly along the road
+      // (segment z), so the roadside evolves organically instead of
+      // teleporting randomly on every recycle.
+      const sz = seg.position.z;
+      const u1 = this.noise.unit(sz * 0.045 + k * 17.31, 2.7);
+      const u2 = this.noise.unit(sz * 0.013 - k * 7.77, 11.3);
+      const u3 = this.noise.unit(sz * 0.09 + k * 3.7, -4.2);
+      const side = this.noise.fbm(sz * 0.03 + k * 23.1, -8.9) >= 0 ? 1 : -1;
+      const z = (u2 - 0.5) * CFG.segLen * 0.92;
       let x, y, s;
       if (type === 'building_a' || type === 'building_b') {
         // Buildings go on the flat plots (top y=0) far enough out that the
         // whole footprint rests on ground at or above y=0 (plot flush,
         // grass edge slightly sunk) — never floating over the road.
-        s = 0.85 + Math.random() * 0.4;
-        x = side * (10.55 + Math.random() * 0.9);
+        s = 0.85 + u3 * 0.4;
+        x = side * (10.55 + u1 * 0.9);
         y = 0;
       } else {
-        // grass strip only (top y=0.10) — the sidewalk stays completely
-        // clear: nothing stands on the footpath
-        s = 0.8 + Math.random() * 0.7;
-        x = side * (7.3 + Math.random() * 1.5);
+        // Grass strip only (top y=0.10, |x| >= 7.3) — the footpath
+        // (sidewalk, ends at |x| = 7.075) stays completely clear:
+        // nothing stands on it, not even trees.
+        s = 0.8 + u3 * 0.7;
+        x = side * (7.3 + u1 * 1.5);
         y = 0.10;
       }
       p.position.set(x, y, z);
-      p.rotation.y = (Math.random() - 0.5) * 0.6 + (side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      p.rotation.y = (u2 - 0.5) * 0.6 + (side < 0 ? Math.PI / 2 : -Math.PI / 2);
       p.scale.setScalar(s);
       seg.add(p);
     }

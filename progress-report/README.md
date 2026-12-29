@@ -12,10 +12,17 @@ exactly as photographed.
 
 ## Run it
 
+`index.html` is **standalone** — CSS, JS and every image/font are embedded
+in the single file, so just open it in a browser (no server, no other
+files needed, nothing to scroll: the page locks to the 16:9 photo frame).
+
+Optionally, serve this folder:
 ```sh
 python3 -m http.server 8734   # from this folder
 # open http://localhost:8734/
 ```
+The separate `style.css`, `app.js` and `assets/` are the editable sources
+that were inlined into `index.html`.
 
 ## What is HTML, what is delivered as images (via JS)
 

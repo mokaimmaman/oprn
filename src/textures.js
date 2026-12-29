@@ -269,7 +269,7 @@ export function loadPhotoTexture(key, file, opts = {}) {
       undefined,
       () => { /* leave procedural fallback in place */ });
     e.tex.wrapS = e.tex.wrapT = THREE.RepeatWrapping;
-    e.tex.anisotropy = 4;
+    e.tex.anisotropy = 8; // grazing-angle sharpness on road/grass (clamped to GPU max)
     if (opts.srgb) e.tex.colorSpace = THREE.SRGBColorSpace;
     if (opts.repeat) e.tex.repeat.set(opts.repeat[0], opts.repeat[1]);
   }

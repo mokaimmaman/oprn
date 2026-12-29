@@ -1,3 +1,7 @@
+# Photorealism audit & roadmap
+
+Update (2026-12-28): a shader-level post-processing chain was added (SSAO ambient occlusion + subtle UnrealBloom + OutputPass tone mapping) following the architecture of the cinematic three.js runner rompilipompom (bezelyelipilavyiyen) — RenderPass→SSAO→bloom→OutputPass with a total-pixel budget and quality-gated tiers. That repo ships **no license**, so no code was transplanted: the chain was rebuilt natively on three.js' own r163 MIT modules (vendored into `vendor/jsm/postprocessing/` + shaders), with our tuned SSAO kernel (0.6 m, runner scale). It runs **desktop-only** (phones render directly). Also this round: the road surface was tinted near-black (footpath untouched), lamp arms rotated 180° to face the road, and photo maps raised to 8× anisotropic filtering.
+
 # Photo-realism: analysis, GitHub repo research & roadmap
 
 Goal: push OpenSurfers from "nice PBR cartoon" toward **photo-realistic**

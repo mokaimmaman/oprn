@@ -53,11 +53,11 @@ function buildSegmentGeometry() {
   const conc = { pos: [], col: [], uv: [], idx: [] };
   const grass = { pos: [], col: [], uv: [], idx: [] };
   const rest = { pos: [], col: [], uv: [], idx: [] };
-  const ASPHALT_DK = 0xd9d9d9, CURB = 0xe2e2e2;
+  const ASPHALT_DK = 0x242424, CURB = 0xe2e2e2; // near-black wheel strips
   const SIDEWALK = 0xf4f4f4, GRASS = 0x7ccf5e, SAND = 0xe8c78f, PAINT = 0xf4f4f0, YELLOW = 0xf2c230;
 
   // asphalt bed (top face at y = 0) + wheel-path shading strips
-  box(road, 0, 0, -0.15, 0, 7.6, 0.3, L, 0xffffff);
+  box(road, 0, 0, -0.15, 0, 7.6, 0.3, L, 0x333333); // photo x dark tint = black asphalt (sidewalk untouched)
   for (const lane of CFG.laneX) {
     box(road, 0, lane - 0.55, 0.002, 0, 0.5, 0.006, L, ASPHALT_DK);
     box(road, 0, lane + 0.55, 0.002, 0, 0.5, 0.006, L, ASPHALT_DK);
@@ -398,6 +398,7 @@ export class World {
       }
       p.position.set(x, y, z);
       p.rotation.y = (u2 - 0.5) * 0.6 + (side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      if (type === 'lamp') p.rotation.y += Math.PI; // arm (+bulb) faces the road, not away from it
       p.scale.setScalar(s);
       seg.add(p);
     }

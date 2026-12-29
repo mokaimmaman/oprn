@@ -11,6 +11,11 @@ import { AudioSys } from './audio.js';
 import { UI } from './ui.js';
 import { makeEnvironmentTexture } from './textures.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const params = new URLSearchParams(location.search);
 const SOAK = params.has('soak');
@@ -120,6 +125,7 @@ async function boot() {
     if (document.hidden && state === 'run') pause(true);
   });
 
+  setupComposer();
   enterMenu();
   last = performance.now();
   renderer.setAnimationLoop(loop);
@@ -252,6 +258,44 @@ function onResize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (composer) {
+    composer.setPixelRatio(composerPixelRatio());
+    composer.setSize(innerWidth, innerHeight);
+  }
+}
+
+// Post-processing (desktop only; phones keep the direct renderer, the
+// same Low-tier pattern as the rompilipompom runner that inspired this:
+// RenderPass -> SSAO -> subtle bloom -> OutputPass tone mapping).
+// Built on three.js' own MIT example modules (vendored r163), with a
+// total-pixel budget so huge/HiDPI displays stay smooth.
+let composer = null;
+function composerPixelRatio() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const area = Math.max(1, innerWidth * innerHeight);
+  const capped = Math.sqrt(3.3e6 / area);
+  return Math.max(0.75, Math.min(dpr, capped));
+}
+function setupComposer() {
+  if (isTouch()) return; // direct render on phones (perf guardrail)
+  try {
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {
+      type: THREE.HalfFloatType, samples: 4, // MSAA resolve in the composer target
+    });
+    composer = new EffectComposer(renderer, rt);
+    composer.setPixelRatio(composerPixelRatio());
+    composer.setSize(innerWidth, innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+    const ssao = new SSAOPass(scene, camera, innerWidth, innerHeight);
+    ssao.kernelRadius = 0.6;   // metres at runner scale (three default 8 suits room-scale scenes)
+    ssao.minDistance = 0.01;
+    ssao.maxDistance = 0.35;
+    composer.addPass(ssao);
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.65, 0.85));
+    composer.addPass(new OutputPass()); // Neutral tone mapping + sRGB on output
+  } catch (e) {
+    composer = null; // any failure: fall back to direct rendering forever
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -449,7 +493,7 @@ function loop(t) {
     }
   }
 
-  renderer.render(scene, camera);
+  if (composer) composer.render(); else renderer.render(scene, camera);
 }
 
 function updatePowerHud() {
